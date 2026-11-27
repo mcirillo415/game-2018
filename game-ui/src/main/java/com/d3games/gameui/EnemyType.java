@@ -21,7 +21,10 @@ public enum EnemyType {
 			new Move("Savage Bite", ElementType.NORMAL, 1.4, 0.1, 0, 0, StatusEffect.POISON, 0.3))),
 	WATER_DOG("Water Dog", 75, 9, 2, 2, "characters/enemies/waterDog.png", ElementType.WATER, Arrays.asList(
 			new Move("Bite", ElementType.NORMAL, 1.0, 0, 0, 0),
-			new Move("Water Snap", ElementType.WATER, 1.3, 0, 0, 0)));
+			new Move("Water Snap", ElementType.WATER, 1.3, 0, 0, 0))),
+	STATIC_DOG("Static Dog", 85, 12, 3, 4, "characters/enemies/staticDog.png", ElementType.NORMAL, Arrays.asList(
+			new Move("Bite", ElementType.NORMAL, 1.0, 0, 0, 0),
+			new Move("Shock Bite", ElementType.NORMAL, 1.3, 0, 0, 0, StatusEffect.PARALYSIS, 0.3)));
 
 	private static final Random RANDOM = new Random();
 
