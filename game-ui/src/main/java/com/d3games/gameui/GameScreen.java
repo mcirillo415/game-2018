@@ -280,6 +280,6 @@ public class GameScreen extends JPanel {
 		}
 		boolean walking = now - controller.getLastMoveAtMillis() < WALK_ANIMATION_WINDOW_MS;
 		int playerBob = walking ? -walkBobOffset(now) : idleBobOffset(now, 0);
-		g2d.drawImage(ImageResources.getImage(player), 3 * 50, 3 * 50 + playerBob, this);
+		g2d.drawImage(ImageResources.getImage(player, now, walking), 3 * 50, 3 * 50 + playerBob, this);
 	}
 }

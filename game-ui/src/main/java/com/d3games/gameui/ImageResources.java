@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.d3games.engine.map.DialogueNPC;
+import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.Door;
 import com.d3games.engine.map.HealerNPC;
 import com.d3games.engine.map.ItemPickup;
@@ -33,8 +34,13 @@ public class ImageResources {
 		put(ShopNPC.class, new CharacterImage(getURL("characters/npc/shopkeeper.png")));
 		put(DialogueNPC.class, new CharacterImage(getURL("characters/npc/villager.png")));
 		put(HealerNPC.class, new CharacterImage(getURL("characters/npc/healer.png")));
-		put(Player.class, "characters/player/playerFront.png", "characters/player/playerBack.png",
-				"characters/player/playerLeft.png", "characters/player/playerRight.png");
+
+		CharacterImage playerImage = new CharacterImage(
+				getURL("characters/player/playerFront.png"), getURL("characters/player/playerBack.png"),
+				getURL("characters/player/playerLeft.png"), getURL("characters/player/playerRight.png"));
+		playerImage.withWalkAnimation(Direction.DOWN, SpriteAnimation.fromSheet(
+				getURL("characters/player/animations/playerFrontWalk.png"), 50, 120));
+		put(Player.class, playerImage);
 	}
 	private static Map<EnemyType, SimpleImage> battleEnemyImages = new HashMap<>();
 	static {
@@ -46,10 +52,6 @@ public class ImageResources {
 		put(clazz, new SimpleImage(getURL(imagePath)));
 	}
 	
-	private static void put(Class<? extends Player> clazz, String upPath, String downPath, String leftPath, String rightPath) {
-		put(clazz, new CharacterImage(getURL(upPath), getURL(downPath), getURL(leftPath), getURL(rightPath)));
-	}
-
 	private static URL getURL(String imagePath) {
 		return ImageResources.class.getResource(imagePath);
 	}
@@ -68,6 +70,10 @@ public class ImageResources {
 	
 	public static Image getImage(Player player) {
 		return characterImages.get(player.getClass()).getImage(player);
+	}
+
+	public static Image getImage(Player player, long nowMillis, boolean walking) {
+		return characterImages.get(player.getClass()).getImage(player, nowMillis, walking);
 	}
 
 	public static Image getBattleEnemyImage(EnemyType enemyType) {
