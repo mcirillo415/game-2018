@@ -38,8 +38,15 @@ public class ImageResources {
 		CharacterImage playerImage = new CharacterImage(
 				getURL("characters/player/playerFront.png"), getURL("characters/player/playerBack.png"),
 				getURL("characters/player/playerLeft.png"), getURL("characters/player/playerRight.png"));
-		playerImage.withWalkAnimation(Direction.DOWN, SpriteAnimation.fromSheet(
-				getURL("characters/player/animations/playerFrontWalk.png"), 50, 120));
+		playerImage
+				.withWalkAnimation(Direction.DOWN, SpriteAnimation.fromSheet(
+						getURL("characters/player/animations/playerFrontWalk.png"), 50, 120))
+				.withWalkAnimation(Direction.UP, SpriteAnimation.fromSheet(
+						getURL("characters/player/animations/playerBackWalk.png"), 50, 120))
+				.withWalkAnimation(Direction.LEFT, SpriteAnimation.fromSheet(
+						getURL("characters/player/animations/playerLeftWalk.png"), 50, 120))
+				.withWalkAnimation(Direction.RIGHT, SpriteAnimation.fromSheet(
+						getURL("characters/player/animations/playerRightWalk.png"), 50, 120));
 		put(Player.class, playerImage);
 	}
 	private static Map<EnemyType, SimpleImage> battleEnemyImages = new HashMap<>();
