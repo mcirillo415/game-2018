@@ -32,6 +32,9 @@ public class GameController extends KeyAdapter {
 	private String message;
 	private boolean returnToBattle;
 	private GameMode gameMode;
+	private long lastMoveAtMillis;
+	private long enemyHitAtMillis;
+	private long playerHitAtMillis;
 
 	public GameController(Runnable onChange) {
 		this(onChange, false);
@@ -70,10 +73,29 @@ public class GameController extends KeyAdapter {
 		return gameMode;
 	}
 
+	public long getLastMoveAtMillis() {
+		return lastMoveAtMillis;
+	}
+
+	public long getEnemyHitAtMillis() {
+		return enemyHitAtMillis;
+	}
+
+	public long getPlayerHitAtMillis() {
+		return playerHitAtMillis;
+	}
+
 	@Override
 	public void keyPressed(KeyEvent e) {
 		message = null;
 		GameAction action = keyBindings.resolve(e.getKeyCode());
+		long now = System.currentTimeMillis();
+
+		boolean trackingBattleHp = gameMode == GameMode.BATTLE && battle != null && battle.isActive();
+		Combatant playerBeforeHit = trackingBattleHp ? battle.getPlayer() : null;
+		int playerHpBefore = trackingBattleHp ? playerBeforeHit.getHealth() : 0;
+		int enemyHpBefore = trackingBattleHp ? battle.getEnemy().getHealth() : 0;
+
 		try {
 			if (gameMode == GameMode.TITLE) {
 				if (action == GameAction.CONFIRM)
@@ -96,6 +118,10 @@ public class GameController extends KeyAdapter {
 				}
 				else if (action == GameAction.BATTLE)
 					startBattle(true, null);
+
+				if (action == GameAction.MOVE_LEFT || action == GameAction.MOVE_RIGHT
+						|| action == GameAction.MOVE_UP || action == GameAction.MOVE_DOWN)
+					lastMoveAtMillis = now;
 
 				if (gameMode == GameMode.WORLD_MAP && GameManager.getInstance().isBattlePending()) {
 					boolean escapable = GameManager.getInstance().isPendingBattleEscapable();
@@ -193,6 +219,13 @@ public class GameController extends KeyAdapter {
 				returnToBattle = false;
 			}
 			returnToWorldIfBattleEnded();
+		}
+
+		if (trackingBattleHp && battle != null) {
+			if (battle.getEnemy().getHealth() < enemyHpBefore)
+				enemyHitAtMillis = now;
+			if (battle.getPlayer() == playerBeforeHit && battle.getPlayer().getHealth() < playerHpBefore)
+				playerHitAtMillis = now;
 		}
 		onChange.run();
 	}

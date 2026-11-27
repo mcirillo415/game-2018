@@ -9,6 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.Toolkit;
 
 import javax.swing.JPanel;
+import javax.swing.Timer;
 
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.map.GameMap;
@@ -31,7 +32,17 @@ public class GameScreen extends JPanel {
 	private static final int PANEL_WIDTH = MARGIN * 2 + MAIN_BOX_SIZE;
 	private static final int PANEL_HEIGHT = MESSAGE_Y + MESSAGE_LINE_HEIGHT * 2 + 15;
 
+	private static final int ANIMATION_TICK_MS = 33;
+	private static final int WALK_ANIMATION_WINDOW_MS = 220;
+	private static final int WALK_BOB_PERIOD_MS = 140;
+	private static final int WALK_BOB_AMPLITUDE_PX = 2;
+	private static final int IDLE_BOB_PERIOD_MS = 1200;
+	private static final int IDLE_BOB_AMPLITUDE_PX = 2;
+	private static final int ATTACK_LUNGE_WINDOW_MS = 300;
+	private static final int ATTACK_LUNGE_PX = 14;
+
 	private final GameController controller;
+	private final Timer animationTimer;
 
 	public GameScreen() {
 		this(false);
@@ -44,6 +55,8 @@ public class GameScreen extends JPanel {
 		setBackground(Color.BLACK);
 		setDoubleBuffered(true);
 		setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+		animationTimer = new Timer(ANIMATION_TICK_MS, e -> repaint());
+		animationTimer.start();
 	}
 
 	@Override
@@ -106,6 +119,24 @@ public class GameScreen extends JPanel {
 		g2d.setColor(Color.WHITE);
 		g2d.drawString("GAME TITLE", MARGIN + 75, PANEL_HEIGHT / 2 - 20);
 		g2d.drawString("Press CONFIRM to start", MARGIN + 40, PANEL_HEIGHT / 2 + 10);
+	}
+
+	private static int idleBobOffset(long nowMillis, int phaseMillis) {
+		double t = Math.floorMod(nowMillis + phaseMillis, (long) IDLE_BOB_PERIOD_MS) / (double) IDLE_BOB_PERIOD_MS;
+		return (int) Math.round(Math.sin(t * 2 * Math.PI) * IDLE_BOB_AMPLITUDE_PX);
+	}
+
+	private static int walkBobOffset(long nowMillis) {
+		double t = Math.floorMod(nowMillis, (long) WALK_BOB_PERIOD_MS) / (double) WALK_BOB_PERIOD_MS;
+		return (int) Math.round(Math.abs(Math.sin(t * Math.PI)) * WALK_BOB_AMPLITUDE_PX);
+	}
+
+	private static int lungeOffset(long nowMillis, long actionAtMillis, int direction) {
+		long elapsed = nowMillis - actionAtMillis;
+		if (actionAtMillis <= 0 || elapsed < 0 || elapsed >= ATTACK_LUNGE_WINDOW_MS)
+			return 0;
+		double t = elapsed / (double) ATTACK_LUNGE_WINDOW_MS;
+		return (int) Math.round(Math.sin(t * Math.PI) * ATTACK_LUNGE_PX) * direction;
 	}
 
 	private void drawWrapped(Graphics2D g2d, String text, int x, int y, int maxWidth, int lineHeight) {
@@ -183,14 +214,22 @@ public class GameScreen extends JPanel {
 	private void paintBattleGraphics(Player player, Battle battle, EnemyType enemyType, Graphics2D g2d) {
 		FontMetrics metrics = g2d.getFontMetrics();
 		int boxRight = MARGIN + MAIN_BOX_SIZE - 10;
+		long now = System.currentTimeMillis();
 
-		g2d.drawImage(ImageResources.getBattleEnemyImage(enemyType), MARGIN + 165, MARGIN + 25, 64, 64, this);
+		int enemyBob = idleBobOffset(now, 500);
+		int enemyLunge = lungeOffset(now, controller.getPlayerHitAtMillis(), -1);
+		g2d.drawImage(ImageResources.getBattleEnemyImage(enemyType),
+				MARGIN + 165 + enemyLunge, MARGIN + 25 + enemyBob, 64, 64, this);
 
+		int playerBob = idleBobOffset(now, 0);
+		int playerLunge = lungeOffset(now, controller.getEnemyHitAtMillis(), 1);
 		EnemyType activeSpecies = battle != null ? EnemyType.fromDisplayName(battle.getPlayer().getName()) : null;
 		if (activeSpecies != null)
-			g2d.drawImage(ImageResources.getBattleEnemyImage(activeSpecies), MARGIN + 30, MARGIN + 150, 64, 64, this);
+			g2d.drawImage(ImageResources.getBattleEnemyImage(activeSpecies),
+					MARGIN + 30 + playerLunge, MARGIN + 150 + playerBob, 64, 64, this);
 		else
-			g2d.drawImage(ImageResources.getImage(player), MARGIN + 30, MARGIN + 150, 64, 64, this);
+			g2d.drawImage(ImageResources.getImage(player),
+					MARGIN + 30 + playerLunge, MARGIN + 150 + playerBob, 64, 64, this);
 
 		String enemyLabel = battle != null
 				? battle.getEnemy().getName() + " Lv" + battle.getEnemy().getLevel()
@@ -224,17 +263,23 @@ public class GameScreen extends JPanel {
 	}
 
 	private void paintMapPlayerFixed(GameMap playerMap, Player player, Graphics2D g2d) {
+		long now = System.currentTimeMillis();
 		for (int i = -2; i < 3; i++) {
 			for (int j = -2; j < 3; j++) {
 				if (playerMap.get(player.getXPos() + i, player.getYPos() + j) != null) {
 					Unit unit = playerMap.get(player.getXPos() + i, player.getYPos() + j);
 					g2d.drawImage(ImageResources.getImage(unit), (i + 3) * 50, (j + 3) * 50, this);
-					if (unit.hasCharacter())
+					if (unit.hasCharacter()) {
+						int phase = System.identityHashCode(unit) % IDLE_BOB_PERIOD_MS;
+						int bob = idleBobOffset(now, phase);
 						g2d.drawImage(ImageResources.getImage(unit.getCharacter()),
-								(i + 3) * 50, (j + 3) * 50, this);
+								(i + 3) * 50, (j + 3) * 50 + bob, this);
+					}
 				}
 			}
 		}
-		g2d.drawImage(ImageResources.getImage(player), 3 * 50, 3 * 50, this);
+		boolean walking = now - controller.getLastMoveAtMillis() < WALK_ANIMATION_WINDOW_MS;
+		int playerBob = walking ? -walkBobOffset(now) : idleBobOffset(now, 0);
+		g2d.drawImage(ImageResources.getImage(player), 3 * 50, 3 * 50 + playerBob, this);
 	}
 }
