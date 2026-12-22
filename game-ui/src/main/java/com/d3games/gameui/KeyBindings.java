@@ -50,6 +50,14 @@ public class KeyBindings {
 		return keyCodeToAction.get(keyCode);
 	}
 
+	/** The display name of the key bound to an action, for on-screen control hints. */
+	public String keyName(GameAction action) {
+		for (Map.Entry<Integer, GameAction> entry : keyCodeToAction.entrySet())
+			if (entry.getValue() == action)
+				return KeyEvent.getKeyText(entry.getKey());
+		return "?";
+	}
+
 	private void bind(GameAction action, String keyName) {
 		keyCodeToAction.put(resolveKeyCode(keyName), action);
 	}

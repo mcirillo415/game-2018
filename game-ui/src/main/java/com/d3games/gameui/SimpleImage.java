@@ -13,6 +13,10 @@ public class SimpleImage {
 		this.image = new ImageIcon(imageURL).getImage();
 	}
 
+	public SimpleImage(Image image) {
+		this.image = image;
+	}
+
 	public Image getImage() {
 		return image;
 	}

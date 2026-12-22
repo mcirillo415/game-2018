@@ -52,7 +52,8 @@ public class ImageResources {
 	private static Map<EnemyType, SimpleImage> battleEnemyImages = new HashMap<>();
 	static {
 		for (EnemyType enemyType : EnemyType.values())
-			battleEnemyImages.put(enemyType, new SimpleImage(getURL(enemyType.getImagePath())));
+			battleEnemyImages.put(enemyType, new SimpleImage(SpriteBackground.clearWhiteBackground(
+					new SimpleImage(getURL(enemyType.getImagePath())).getImage())));
 	}
 	
 	private static void put(Class<? extends Unit> clazz, String imagePath) {
@@ -77,6 +78,10 @@ public class ImageResources {
 	
 	public static Image getImage(Player player) {
 		return characterImages.get(player.getClass()).getImage(player);
+	}
+
+	public static Image getImage(Player player, Direction facing) {
+		return characterImages.get(player.getClass()).getImage(facing);
 	}
 
 	public static Image getImage(Player player, long nowMillis, boolean walking) {

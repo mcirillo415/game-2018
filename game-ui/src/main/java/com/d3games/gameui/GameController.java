@@ -9,6 +9,8 @@ import com.d3games.engine.InvalidMoveException;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.map.Direction;
+import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.MapCoordinate;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.menu.AttackMenu;
@@ -35,6 +37,14 @@ public class GameController extends KeyAdapter {
 	private long lastMoveAtMillis;
 	private long enemyHitAtMillis;
 	private long playerHitAtMillis;
+
+	/** How long one tile-to-tile slide takes; also the fastest the player can walk. */
+	static final int SLIDE_MILLIS = 170;
+	private Direction slideDirection;
+	private long slideStartMillis;
+	private Direction queuedDirection;
+	private Direction heldDirection;
+	private Direction blockedDirection;
 
 	public GameController(Runnable onChange) {
 		this(onChange, false);
@@ -73,6 +83,11 @@ public class GameController extends KeyAdapter {
 		return gameMode;
 	}
 
+	/** True while a menu opened from battle (bag, party) is showing, so the battle stays behind it. */
+	public boolean isReturnToBattle() {
+		return returnToBattle;
+	}
+
 	public long getLastMoveAtMillis() {
 		return lastMoveAtMillis;
 	}
@@ -102,14 +117,16 @@ public class GameController extends KeyAdapter {
 					gameMode = GameMode.WORLD_MAP;
 			}
 			else if (gameMode == GameMode.WORLD_MAP) {
-				if (action == GameAction.MOVE_LEFT)
-					player.moveLeft();
-				else if (action == GameAction.MOVE_RIGHT)
-					player.moveRight();
-				else if (action == GameAction.MOVE_UP)
-					player.moveUp();
-				else if (action == GameAction.MOVE_DOWN)
-					player.moveDown();
+				Direction moveDirection = toDirection(action);
+				if (moveDirection != null) {
+					heldDirection = moveDirection;
+					blockedDirection = null;
+					// Mid-slide, remember the press and take the step once the slide finishes.
+					if (isSliding(now))
+						queuedDirection = moveDirection;
+					else
+						attemptMove(moveDirection, now);
+				}
 				else if (action == GameAction.CONFIRM)
 					message = player.engage();
 				else if (action == GameAction.MENU) {
@@ -119,23 +136,7 @@ public class GameController extends KeyAdapter {
 				else if (action == GameAction.BATTLE)
 					startBattle(true, null);
 
-				if (action == GameAction.MOVE_LEFT || action == GameAction.MOVE_RIGHT
-						|| action == GameAction.MOVE_UP || action == GameAction.MOVE_DOWN)
-					lastMoveAtMillis = now;
-
-				if (gameMode == GameMode.WORLD_MAP && GameManager.getInstance().isBattlePending()) {
-					boolean escapable = GameManager.getInstance().isPendingBattleEscapable();
-					MapCoordinate sourceNpc = GameManager.getInstance().getPendingSourceNpc();
-					GameManager.getInstance().clearPendingBattle();
-					startBattle(escapable, sourceNpc);
-				}
-				if (gameMode == GameMode.WORLD_MAP && GameManager.getInstance().isShopPending()) {
-					GameManager.getInstance().clearPendingShop();
-					setActiveMenu(new ShopMenu());
-					gameMode = GameMode.MENU;
-				}
-				if (GameManager.getInstance().isMessagePending())
-					message = GameManager.getInstance().consumePendingMessage();
+				checkPendingWorldMapEffects(now);
 			}
 			else if (gameMode == GameMode.MENU || gameMode == GameMode.BATTLE) {
 				if (action == GameAction.MENU) {
@@ -230,7 +231,113 @@ public class GameController extends KeyAdapter {
 		onChange.run();
 	}
 
+	@Override
+	public void keyReleased(KeyEvent e) {
+		Direction released = toDirection(keyBindings.resolve(e.getKeyCode()));
+		if (released != null && released == heldDirection)
+			heldDirection = null;
+	}
+
+	/**
+	 * Called every animation frame. Once a slide finishes, this takes the next step (a press queued
+	 * mid-slide, or the direction key still held down, so holding a key walks continuously) and
+	 * starts any battle the last step triggered, which waits so the step is seen to finish first.
+	 */
+	public void tick(long now) {
+		if (gameMode != GameMode.WORLD_MAP || isSliding(now))
+			return;
+		boolean changed = false;
+		if (GameManager.getInstance().isBattlePending()) {
+			checkPendingWorldMapEffects(now);
+			changed = true;
+		}
+		Direction next = queuedDirection;
+		if (next == null && heldDirection != null && heldDirection != blockedDirection)
+			next = heldDirection;
+		queuedDirection = null;
+		if (gameMode == GameMode.WORLD_MAP && next != null) {
+			message = null;
+			attemptMove(next, now);
+			checkPendingWorldMapEffects(now);
+			changed = true;
+		}
+		if (changed)
+			onChange.run();
+	}
+
+	public boolean isSliding(long now) {
+		return slideDirection != null && now - slideStartMillis < SLIDE_MILLIS;
+	}
+
+	public Direction getSlideDirection() {
+		return slideDirection;
+	}
+
+	/** How much of the current slide is left, from 1 (just started) to 0 (finished). */
+	public double getSlideRemaining(long now) {
+		if (!isSliding(now))
+			return 0;
+		return 1 - (now - slideStartMillis) / (double) SLIDE_MILLIS;
+	}
+
+	private static Direction toDirection(GameAction action) {
+		if (action == GameAction.MOVE_LEFT)
+			return Direction.LEFT;
+		if (action == GameAction.MOVE_RIGHT)
+			return Direction.RIGHT;
+		if (action == GameAction.MOVE_UP)
+			return Direction.UP;
+		if (action == GameAction.MOVE_DOWN)
+			return Direction.DOWN;
+		return null;
+	}
+
+	/** Takes one step. A step within the same room slides; a door to another room cuts instead. */
+	private void attemptMove(Direction direction, long now) {
+		GameMap mapBefore = player.getMap();
+		int xBefore = player.getXPos();
+		int yBefore = player.getYPos();
+		try {
+			player.move(direction);
+		} catch (InvalidMoveException ex) {
+			blockedDirection = direction;
+			if (!"Invalid Move".equals(ex.getError()))
+				message = ex.getError();
+			return;
+		}
+		boolean moved = player.getMap() != mapBefore || player.getXPos() != xBefore || player.getYPos() != yBefore;
+		if (!moved)
+			return;
+		lastMoveAtMillis = now;
+		if (player.getMap() == mapBefore) {
+			slideDirection = direction;
+			slideStartMillis = now;
+		} else {
+			slideDirection = null;
+		}
+	}
+
+	/** Acts on what the last step or interaction set off: a battle, the shop, or a message. */
+	private void checkPendingWorldMapEffects(long now) {
+		GameManager manager = GameManager.getInstance();
+		if (gameMode == GameMode.WORLD_MAP && manager.isBattlePending() && !isSliding(now)) {
+			boolean escapable = manager.isPendingBattleEscapable();
+			MapCoordinate sourceNpc = manager.getPendingSourceNpc();
+			manager.clearPendingBattle();
+			startBattle(escapable, sourceNpc);
+		}
+		if (gameMode == GameMode.WORLD_MAP && manager.isShopPending()) {
+			manager.clearPendingShop();
+			setActiveMenu(new ShopMenu());
+			gameMode = GameMode.MENU;
+		}
+		if (manager.isMessagePending())
+			message = manager.consumePendingMessage();
+	}
+
 	private void startBattle(boolean escapable, MapCoordinate sourceNpc) {
+		queuedDirection = null;
+		slideDirection = null;
 		TrainerType trainerType = sourceNpc != null ? TrainerType.forRoomId(sourceNpc.mapId) : null;
 		Combatant enemyCombatant;
 		if (trainerType != null) {

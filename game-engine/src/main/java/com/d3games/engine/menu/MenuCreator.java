@@ -23,7 +23,7 @@ public class MenuCreator {
 	public void generateMenu() {
 		mainMenu = new Menu();
 		mainMenu.add("Player Stats", new PlayerStatsItem());
-		mainMenu.add("Party", new PartyItem(mainMenu));
+		mainMenu.add("Party", new PartyItem(mainMenu, true));
 		mainMenu.add("Bag", new InventoryItem(mainMenu));
 		Menu items = new Menu();
 		items.add("Pokeball", new UselessItem("What the heck is this?"));

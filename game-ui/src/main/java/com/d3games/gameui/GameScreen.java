@@ -2,47 +2,83 @@ package com.d3games.gameui;
 
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
+import java.awt.Image;
+import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.Toolkit;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
+import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
+import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.battle.Move;
+import com.d3games.engine.battle.StatusEffect;
+import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.Unit;
 import com.d3games.engine.menu.AttackMenu;
+import com.d3games.engine.menu.HealMenu;
+import com.d3games.engine.menu.InventoryMenu;
+import com.d3games.engine.menu.MemberStatsMenu;
 import com.d3games.engine.menu.Menu;
+import com.d3games.engine.menu.PartyMenu;
+import com.d3games.engine.menu.ReviveMenu;
+import com.d3games.engine.menu.ShopMenu;
 
+/**
+ * Draws the whole game onto a fixed logical canvas (LOGICAL_WIDTH x LOGICAL_HEIGHT), which is then
+ * scaled to fit the window. Every position below is in logical pixels, so the layout never has to
+ * care how big the window actually is.
+ */
 public class GameScreen extends JPanel {
 	private static final long serialVersionUID = 1L;
 
-	private static final int MARGIN = 45;
-	private static final int MAIN_BOX_SIZE = 260;
-	private static final int MAIN_BOX_BOTTOM = MARGIN + MAIN_BOX_SIZE;
-	private static final int BOX_GAP = 10;
-	private static final int BATTLE_MENU_HEIGHT = 140;
-	private static final int BATTLE_MENU_BOTTOM = MAIN_BOX_BOTTOM + BOX_GAP + BATTLE_MENU_HEIGHT;
-	private static final int MESSAGE_Y = BATTLE_MENU_BOTTOM + 22;
-	private static final int MESSAGE_LINE_HEIGHT = 16;
-	private static final int PANEL_WIDTH = MARGIN * 2 + MAIN_BOX_SIZE;
-	private static final int PANEL_HEIGHT = MESSAGE_Y + MESSAGE_LINE_HEIGHT * 2 + 15;
+	public static final String GAME_TITLE = "GAME TITLE";
 
-	private static final int ANIMATION_TICK_MS = 33;
+	static final int TILE = 50;
+	static final int VIEW_COLS = 9;
+	static final int VIEW_ROWS = 7;
+	private static final int PAD = 15;
+	private static final int HEADER_HEIGHT = 36;
+	private static final int SCENE_X = PAD;
+	private static final int SCENE_Y = HEADER_HEIGHT;
+	private static final int SCENE_W = VIEW_COLS * TILE;
+	private static final int SCENE_H = VIEW_ROWS * TILE;
+	private static final int BOTTOM_Y = SCENE_Y + SCENE_H + 10;
+	private static final int BOTTOM_H = 110;
+	private static final int BATTLE_MENU_W = 190;
+	static final int LOGICAL_WIDTH = SCENE_W + 2 * PAD;
+	static final int LOGICAL_HEIGHT = BOTTOM_Y + BOTTOM_H + 14;
+	private static final int BATTLE_SPRITE = 2 * TILE;
+
+	private static final int ANIMATION_TICK_MS = 16;
 	private static final int WALK_ANIMATION_WINDOW_MS = 220;
 	private static final int WALK_BOB_PERIOD_MS = 140;
 	private static final int WALK_BOB_AMPLITUDE_PX = 2;
 	private static final int IDLE_BOB_PERIOD_MS = 1200;
 	private static final int IDLE_BOB_AMPLITUDE_PX = 2;
 	private static final int ATTACK_LUNGE_WINDOW_MS = 300;
-	private static final int ATTACK_LUNGE_PX = 14;
+	private static final int ATTACK_LUNGE_PX = 18;
 
 	private final GameController controller;
 	private final Timer animationTimer;
+	private final KeyBindings keys = KeyBindings.getInstance();
+
+	private GameMode previousMode;
+	private int previousMapId = -1;
+	private long transitionStartMillis;
+	private int transitionDurationMillis;
+	private Color transitionColor = Color.BLACK;
 
 	public GameScreen() {
 		this(false);
@@ -54,71 +90,162 @@ public class GameScreen extends JPanel {
 		setFocusable(true);
 		setBackground(Color.BLACK);
 		setDoubleBuffered(true);
-		setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-		animationTimer = new Timer(ANIMATION_TICK_MS, e -> repaint());
+		animationTimer = new Timer(ANIMATION_TICK_MS, e -> {
+			controller.tick(System.currentTimeMillis());
+			repaint();
+		});
 		animationTimer.start();
 	}
 
+	GameController getController() {
+		return controller;
+	}
+
+	/** Opens at the largest of a few comfortable zoom levels that still fits on the screen. */
 	@Override
 	public Dimension getPreferredSize() {
-		return new Dimension(PANEL_WIDTH, PANEL_HEIGHT);
+		double scale = 1.0;
+		if (!GraphicsEnvironment.isHeadless()) {
+			Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+			for (double candidate : new double[] { 2.0, 1.75, 1.5, 1.25 }) {
+				if (LOGICAL_HEIGHT * candidate <= screen.height * 0.85
+						&& LOGICAL_WIDTH * candidate <= screen.width * 0.9) {
+					scale = candidate;
+					break;
+				}
+			}
+		}
+		return new Dimension((int) (LOGICAL_WIDTH * scale), (int) (LOGICAL_HEIGHT * scale));
 	}
 
+	@Override
 	public void paint(Graphics g) {
 		super.paint(g);
-		Graphics2D g2d = (Graphics2D) g;
-		g2d.setFont(getFont());
-
-		GameMode gameMode = controller.getGameMode();
-		if (gameMode == GameMode.TITLE) {
-			paintTitleScreen(g2d);
-			Toolkit.getDefaultToolkit().sync();
-			g.dispose();
-			return;
-		}
-
-		Player player = controller.getPlayer();
-		GameMap playerMap = player.getMap();
-
-		String worldName = playerMap.getWorldName();
-		if (worldName != null && !worldName.isEmpty()) {
-			String roomLabel = playerMap.getRoomName() != null
-					? playerMap.getRoomName()
-					: "Map " + playerMap.getId();
-			g2d.setColor(Color.WHITE);
-			g2d.drawString(worldName + " - " + roomLabel, MARGIN + 5, 22);
-		}
-
-		g2d.setColor(Color.WHITE);
-		g2d.drawRect(MARGIN, MARGIN, MAIN_BOX_SIZE, MAIN_BOX_SIZE);
-
-		if (gameMode == GameMode.WORLD_MAP) {
-			paintMapPlayerFixed(playerMap, player, g2d);
-		} else if (gameMode == GameMode.MENU) {
-			paintMenu(controller.getActiveMenu(), g2d);
-		} else if (gameMode == GameMode.BATTLE) {
-			paintBattleGraphics(player, controller.getBattle(), controller.getEnemyType(), g2d);
-			paintBattleMenu(controller.getActiveMenu(), g2d);
-		} else if (gameMode == GameMode.GAME_OVER) {
-			paintGameOver(g2d);
-		} else if (gameMode == GameMode.GAME_COMPLETE) {
-			paintGameComplete(g2d);
-		}
-
-		String message = controller.getMessage();
-		if (message != null) {
-			g2d.setColor(Color.WHITE);
-			drawWrapped(g2d, message, MARGIN + 5, MESSAGE_Y, MAIN_BOX_SIZE - 10, MESSAGE_LINE_HEIGHT);
-		}
-
+		Graphics2D g2d = (Graphics2D) g.create();
+		double scale = Math.min(getWidth() / (double) LOGICAL_WIDTH, getHeight() / (double) LOGICAL_HEIGHT);
+		g2d.translate((getWidth() - LOGICAL_WIDTH * scale) / 2, (getHeight() - LOGICAL_HEIGHT * scale) / 2);
+		g2d.scale(scale, scale);
+		g2d.clipRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+		renderLogical(g2d, System.currentTimeMillis());
+		g2d.dispose();
 		Toolkit.getDefaultToolkit().sync();
-		g.dispose();
 	}
 
-	private void paintTitleScreen(Graphics2D g2d) {
-		g2d.setColor(Color.WHITE);
-		g2d.drawString("GAME TITLE", MARGIN + 75, PANEL_HEIGHT / 2 - 20);
-		g2d.drawString("Press CONFIRM to start", MARGIN + 40, PANEL_HEIGHT / 2 + 10);
+	/** Draws one frame at logical size; separate from paint so it can be rendered off-screen. */
+	void renderLogical(Graphics2D g2d, long now) {
+		g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+		g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		g2d.setFont(Ui.BODY);
+
+		g2d.setPaint(new GradientPaint(0, 0, new Color(16, 18, 34), 0, LOGICAL_HEIGHT, new Color(34, 26, 52)));
+		g2d.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+		GameMode gameMode = controller.getGameMode();
+		Player player = controller.getPlayer();
+		int mapId = gameMode == GameMode.TITLE ? -1 : player.getMap().getId();
+		updateTransition(gameMode, mapId, now);
+
+		if (gameMode == GameMode.TITLE) {
+			paintTitleScreen(g2d, now);
+		} else {
+			paintHeader(g2d, player.getMap());
+			if (gameMode == GameMode.WORLD_MAP) {
+				paintWorld(g2d, player, now);
+				paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, worldHint());
+			} else if (gameMode == GameMode.MENU) {
+				paintMenuMode(g2d, player, now);
+			} else if (gameMode == GameMode.BATTLE) {
+				paintBattleScene(g2d, player, controller.getBattle(), controller.getEnemyType(), now);
+				paintBattleBottom(g2d, controller.getActiveMenu(), controller.getBattle());
+			} else if (gameMode == GameMode.GAME_OVER) {
+				paintEndScreen(g2d, player, now, "GAME OVER", new Color(240, 80, 70),
+						"Your party will be healed.");
+			} else if (gameMode == GameMode.GAME_COMPLETE) {
+				paintEndScreen(g2d, player, now, "GAME COMPLETE!", new Color(110, 230, 120),
+						"You defeated every corridor trainer!");
+			}
+		}
+		paintTransition(g2d, now);
+	}
+
+	// ---------------------------------------------------------------- transitions
+
+	private void updateTransition(GameMode mode, int mapId, long now) {
+		if (previousMode != null) {
+			if (previousMode == GameMode.TITLE && mode != GameMode.TITLE)
+				startTransition(now, Color.BLACK, 600);
+			else if (mode == GameMode.BATTLE && previousMode == GameMode.WORLD_MAP)
+				startTransition(now, Color.WHITE, 500);
+			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.BATTLE)
+				startTransition(now, Color.BLACK, 400);
+			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.WORLD_MAP && mapId != previousMapId)
+				startTransition(now, Color.BLACK, 350);
+		}
+		previousMode = mode;
+		previousMapId = mapId;
+	}
+
+	private void startTransition(long now, Color color, int durationMillis) {
+		transitionStartMillis = now;
+		transitionDurationMillis = durationMillis;
+		transitionColor = color;
+	}
+
+	private void paintTransition(Graphics2D g2d, long now) {
+		long elapsed = now - transitionStartMillis;
+		if (transitionDurationMillis <= 0 || elapsed >= transitionDurationMillis)
+			return;
+		double t = elapsed / (double) transitionDurationMillis;
+		int alpha = (int) Math.round(255 * (1 - t) * (1 - t));
+		g2d.setColor(new Color(transitionColor.getRed(), transitionColor.getGreen(), transitionColor.getBlue(), alpha));
+		g2d.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+	}
+
+	// ---------------------------------------------------------------- shared pieces
+
+	private void paintHeader(Graphics2D g2d, GameMap map) {
+		g2d.setFont(Ui.HEADING);
+		String worldName = map.getWorldName();
+		if (worldName != null && worldName.contains("."))
+			worldName = worldName.substring(0, worldName.lastIndexOf('.'));
+		String roomLabel = map.getRoomName() != null ? map.getRoomName() : "Map " + map.getId();
+		String location = worldName != null && !worldName.isEmpty() ? worldName + "  ·  " + roomLabel : roomLabel;
+		Ui.shadowedText(g2d, location, SCENE_X + 2, 24, Ui.TEXT);
+
+		g2d.setFont(Ui.BODY_BOLD);
+		String bones = GameManager.getInstance().getWallet().getBalance() + " Bones";
+		int width = g2d.getFontMetrics().stringWidth(bones);
+		Ui.shadowedText(g2d, bones, SCENE_X + SCENE_W - width - 2, 24, Ui.ACCENT);
+		g2d.setFont(Ui.BODY);
+	}
+
+	private void paintMessageOrHint(Graphics2D g2d, int y, int width, String hint) {
+		Ui.panel(g2d, SCENE_X, y, width, BOTTOM_H);
+		String message = controller.getMessage();
+		if (message != null) {
+			g2d.setFont(Ui.BODY);
+			Ui.wrappedText(g2d, message, SCENE_X + 16, y + 26, width - 32, BOTTOM_H - 20);
+		} else {
+			g2d.setFont(Ui.BODY);
+			g2d.setColor(Ui.TEXT_DIM);
+			g2d.drawString(hint, SCENE_X + 16, y + BOTTOM_H / 2 + 5);
+		}
+	}
+
+	private String worldHint() {
+		return arrowsHint() + " Move   " + keys.keyName(GameAction.CONFIRM) + " Talk   "
+				+ keys.keyName(GameAction.MENU) + " Menu";
+	}
+
+	private String menuHint() {
+		return "↑↓ Choose   " + keys.keyName(GameAction.CONFIRM) + " Select   ← Back   "
+				+ keys.keyName(GameAction.MENU) + " Close";
+	}
+
+	private String arrowsHint() {
+		return "←↑↓→";
 	}
 
 	private static int idleBobOffset(long nowMillis, int phaseMillis) {
@@ -139,147 +266,438 @@ public class GameScreen extends JPanel {
 		return (int) Math.round(Math.sin(t * Math.PI) * ATTACK_LUNGE_PX) * direction;
 	}
 
-	private void drawWrapped(Graphics2D g2d, String text, int x, int y, int maxWidth, int lineHeight) {
+	/** The picture of a combatant: its dog sprite, or the player's own sprite for the starter. */
+	private Image portraitOf(Combatant combatant, Player player, Direction facing) {
+		EnemyType species = EnemyType.fromDisplayName(combatant.getName());
+		return species != null ? ImageResources.getBattleEnemyImage(species) : ImageResources.getImage(player, facing);
+	}
+
+	private void dimScene(Graphics2D g2d) {
+		g2d.setColor(new Color(6, 8, 18, 120));
+		g2d.fillRect(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+	}
+
+	// ---------------------------------------------------------------- title
+
+	private void paintTitleScreen(Graphics2D g2d, long now) {
+		int w = LOGICAL_WIDTH;
+		int h = LOGICAL_HEIGHT;
+		g2d.setPaint(new GradientPaint(0, 0, new Color(58, 92, 168), 0, h * 0.62f, new Color(168, 206, 240)));
+		g2d.fillRect(0, 0, w, h);
+		g2d.setColor(new Color(92, 156, 92));
+		g2d.fillOval(-120, (int) (h * 0.55), w / 2 + 200, 260);
+		g2d.setColor(new Color(78, 140, 80));
+		g2d.fillOval(w / 2 - 60, (int) (h * 0.58), w / 2 + 200, 260);
+		g2d.setPaint(new GradientPaint(0, h * 0.68f, new Color(104, 176, 92), 0, h, new Color(58, 118, 64)));
+		g2d.fillRect(0, (int) (h * 0.68), w, h);
+
+		g2d.setFont(Ui.TITLE);
 		FontMetrics metrics = g2d.getFontMetrics();
-		StringBuilder line = new StringBuilder();
-		int lineY = y;
-		for (String word : text.split(" ")) {
-			String candidate = line.length() == 0 ? word : line + " " + word;
-			if (metrics.stringWidth(candidate) > maxWidth && line.length() > 0) {
-				g2d.drawString(line.toString(), x, lineY);
-				lineY += lineHeight;
-				line = new StringBuilder(word);
-			} else {
-				line = new StringBuilder(candidate);
+		int titleWidth = metrics.stringWidth(GAME_TITLE);
+		int titleX = (w - titleWidth) / 2;
+		int titleY = 130;
+		g2d.setColor(new Color(20, 24, 48));
+		for (int dx = -3; dx <= 3; dx++)
+			for (int dy = -3; dy <= 3; dy++)
+				g2d.drawString(GAME_TITLE, titleX + dx, titleY + dy + 2);
+		g2d.setPaint(new GradientPaint(0, titleY - 34, new Color(255, 236, 140), 0, titleY, new Color(255, 170, 50)));
+		g2d.drawString(GAME_TITLE, titleX, titleY);
+
+		int bob = idleBobOffset(now, 0);
+		int spriteX = w / 2 - BATTLE_SPRITE / 2;
+		int spriteY = (int) (h * 0.68) - BATTLE_SPRITE + 12;
+		Ui.groundShadow(g2d, w / 2, spriteY + BATTLE_SPRITE - 6, 80, 16);
+		g2d.drawImage(ImageResources.getImage(controller.getPlayer(), Direction.DOWN), spriteX, spriteY + bob, BATTLE_SPRITE,
+				BATTLE_SPRITE, this);
+
+		if ((now / 600) % 2 == 0) {
+			g2d.setFont(Ui.HEADING);
+			Ui.centeredText(g2d, "Press " + keys.keyName(GameAction.CONFIRM) + " to start", w / 2, h - 70, Color.WHITE);
+		}
+		g2d.setFont(Ui.BODY);
+	}
+
+	// ---------------------------------------------------------------- world
+
+	private void paintWorld(Graphics2D g2d, Player player, long now) {
+		GameMap map = player.getMap();
+		Shape previousClip = g2d.getClip();
+		g2d.clipRect(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+		g2d.setColor(new Color(10, 10, 16));
+		g2d.fillRect(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+
+		// The player has already arrived on the new tile; while the slide plays, the camera lags
+		// behind by the part of the step still to go, so the world glides past instead of jumping.
+		int offsetX = 0;
+		int offsetY = 0;
+		double remaining = controller.getSlideRemaining(now);
+		Direction slide = controller.getSlideDirection();
+		if (remaining > 0 && slide != null) {
+			int shift = (int) Math.round(remaining * TILE);
+			if (slide == Direction.LEFT)
+				offsetX = -shift;
+			else if (slide == Direction.RIGHT)
+				offsetX = shift;
+			else if (slide == Direction.UP)
+				offsetY = -shift;
+			else
+				offsetY = shift;
+		}
+
+		int centerCol = VIEW_COLS / 2;
+		int centerRow = VIEW_ROWS / 2;
+		// One extra ring of tiles, so the edge being slid into view is never blank.
+		for (int i = -centerCol - 1; i <= centerCol + 1; i++) {
+			for (int j = -centerRow - 1; j <= centerRow + 1; j++) {
+				Unit unit = map.get(player.getXPos() + i, player.getYPos() + j);
+				if (unit == null)
+					continue;
+				int x = SCENE_X + (i + centerCol) * TILE + offsetX;
+				int y = SCENE_Y + (j + centerRow) * TILE + offsetY;
+				g2d.drawImage(ImageResources.getImage(unit), x, y, TILE, TILE, this);
+				// The player's own tile holds the player as its character too. Skip it here so the
+				// player is drawn once, below, with its walk animation; drawing it here as well
+				// left a still, idle-bobbing ghost behind the walking sprite.
+				if (unit.hasCharacter() && unit.getCharacter() != player) {
+					int phase = System.identityHashCode(unit) % IDLE_BOB_PERIOD_MS;
+					Ui.groundShadow(g2d, x + TILE / 2, y + TILE - 5, 30, 8);
+					g2d.drawImage(ImageResources.getImage(unit.getCharacter()), x, y + idleBobOffset(now, phase),
+							TILE, TILE, this);
+				}
 			}
 		}
-		if (line.length() > 0)
-			g2d.drawString(line.toString(), x, lineY);
+
+		boolean walking = controller.isSliding(now)
+				|| now - controller.getLastMoveAtMillis() < WALK_ANIMATION_WINDOW_MS;
+		int playerBob = walking ? -walkBobOffset(now) : idleBobOffset(now, 0);
+		int playerX = SCENE_X + centerCol * TILE;
+		int playerY = SCENE_Y + centerRow * TILE;
+		Ui.groundShadow(g2d, playerX + TILE / 2, playerY + TILE - 5, 30, 8);
+		g2d.drawImage(ImageResources.getImage(player, now, walking), playerX, playerY + playerBob, TILE, TILE, this);
+
+		// A soft vignette draws the eye to the middle of the view.
+		g2d.setPaint(new GradientPaint(0, SCENE_Y, new Color(0, 0, 0, 70), 0, SCENE_Y + 40, new Color(0, 0, 0, 0)));
+		g2d.fillRect(SCENE_X, SCENE_Y, SCENE_W, 40);
+		g2d.setPaint(new GradientPaint(0, SCENE_Y + SCENE_H - 40, new Color(0, 0, 0, 0), 0, SCENE_Y + SCENE_H,
+				new Color(0, 0, 0, 70)));
+		g2d.fillRect(SCENE_X, SCENE_Y + SCENE_H - 40, SCENE_W, 40);
+
+		g2d.setClip(previousClip);
+		Ui.frame(g2d, SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
 	}
 
-	private void paintMenu(Menu activeMenu, Graphics2D g2d) {
-		g2d.fillRect(MARGIN + 5, MARGIN + 5, MAIN_BOX_SIZE - 10, MAIN_BOX_SIZE - 10);
-		g2d.setColor(Color.BLACK);
-		int counter = 0;
-		for (String item : activeMenu.getDisplayNames()) {
-			String selector = counter == activeMenu.getSelectedIndex() ? "> " : "    ";
-			g2d.drawString(selector + item, MARGIN + 30, MARGIN + 30 + 25 * counter);
-			counter++;
+	// ---------------------------------------------------------------- menus
+
+	private void paintMenuMode(Graphics2D g2d, Player player, long now) {
+		Battle battle = controller.getBattle();
+		if (controller.isReturnToBattle() && battle != null && battle.isActive())
+			paintBattleScene(g2d, player, battle, controller.getEnemyType(), now);
+		else
+			paintWorld(g2d, player, now);
+		dimScene(g2d);
+
+		Menu menu = controller.getActiveMenu();
+		if (menu instanceof MemberStatsMenu)
+			paintMemberStats(g2d, (MemberStatsMenu) menu, player);
+		else
+			paintMenuPanel(g2d, menu);
+		paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, menuHint());
+	}
+
+	private String menuTitle(Menu menu) {
+		if (menu instanceof PartyMenu)
+			return "PARTY";
+		if (menu instanceof InventoryMenu)
+			return "BAG";
+		if (menu instanceof ShopMenu)
+			return "SHOP";
+		if (menu instanceof HealMenu)
+			return "USE POTION ON";
+		if (menu instanceof ReviveMenu)
+			return "USE REVIVE ON";
+		if (menu instanceof AttackMenu)
+			return "MOVES";
+		if (menu == GameManager.getInstance().getBattleMenu())
+			return "BATTLE";
+		return "MENU";
+	}
+
+	private void paintMenuPanel(Graphics2D g2d, Menu menu) {
+		List<String> items = new ArrayList<String>(menu.getDisplayNames());
+		int rowHeight = 28;
+		int width = 250;
+		int height = Math.min(SCENE_H - 20, 52 + items.size() * rowHeight + 12);
+		int x = SCENE_X + SCENE_W - width - 12;
+		int y = SCENE_Y + 12;
+		Ui.panel(g2d, x, y, width, height);
+
+		g2d.setFont(Ui.HEADING);
+		Ui.shadowedText(g2d, menuTitle(menu), x + 16, y + 26, Ui.ACCENT);
+		if (menu instanceof ShopMenu) {
+			g2d.setFont(Ui.BODY_BOLD);
+			String bones = GameManager.getInstance().getWallet().getBalance() + " Bones";
+			int bonesWidth = g2d.getFontMetrics().stringWidth(bones);
+			Ui.shadowedText(g2d, bones, x + width - bonesWidth - 16, y + 26, Ui.TEXT);
 		}
+		g2d.setColor(new Color(255, 255, 255, 50));
+		g2d.drawLine(x + 12, y + 38, x + width - 12, y + 38);
+
+		g2d.setFont(Ui.BODY);
+		Ui.menuList(g2d, items, menu.getSelectedIndex(), x + 10, y + 46, width - 20, height - 56, rowHeight);
 	}
 
-	private void paintGameOver(Graphics2D g2d) {
-		g2d.setColor(Color.BLACK);
-		g2d.fillRect(MARGIN + 5, MARGIN + 5, MAIN_BOX_SIZE - 10, MAIN_BOX_SIZE - 10);
-		g2d.setColor(Color.RED);
-		g2d.drawString("GAME OVER", MARGIN + 80, MARGIN + 120);
-		g2d.setColor(Color.WHITE);
-		g2d.drawString("Press CONFIRM to continue", MARGIN + 50, MARGIN + 150);
-	}
+	private void paintMemberStats(Graphics2D g2d, MemberStatsMenu statsMenu, Player player) {
+		Combatant member = statsMenu.getMember();
+		boolean isLead = GameManager.getInstance().getParty().getActive() == member;
+		int x = SCENE_X + 12;
+		int y = SCENE_Y + 12;
+		int w = SCENE_W - 24;
+		int h = SCENE_H - 24;
+		Ui.panel(g2d, x, y, w, h);
 
-	private void paintGameComplete(Graphics2D g2d) {
-		g2d.setColor(Color.BLACK);
-		g2d.fillRect(MARGIN + 5, MARGIN + 5, MAIN_BOX_SIZE - 10, MAIN_BOX_SIZE - 10);
-		g2d.setColor(Color.GREEN);
-		g2d.drawString("GAME COMPLETE!", MARGIN + 55, MARGIN + 110);
-		g2d.setColor(Color.WHITE);
-		g2d.drawString("You defeated every corridor", MARGIN + 45, MARGIN + 135);
-		g2d.drawString("trainer!", MARGIN + 95, MARGIN + 152);
-		g2d.drawString("Press CONFIRM to continue", MARGIN + 50, MARGIN + 177);
-	}
+		g2d.setFont(Ui.HEADING);
+		Ui.shadowedText(g2d, "STATS", x + 16, y + 26, Ui.ACCENT);
+		g2d.setColor(new Color(255, 255, 255, 50));
+		g2d.drawLine(x + 12, y + 38, x + w - 12, y + 38);
 
-	private void paintBattleMenu(Menu activeMenu, Graphics2D g2d) {
-		int menuX = MARGIN;
-		int menuY = MAIN_BOX_BOTTOM + BOX_GAP;
+		// Portrait on a lit backdrop.
+		int portraitX = x + 22;
+		int portraitY = y + 50;
+		g2d.setPaint(new GradientPaint(0, portraitY, new Color(90, 120, 200, 120), 0, portraitY + 110,
+				new Color(40, 50, 100, 60)));
+		g2d.fillRoundRect(portraitX - 6, portraitY - 4, BATTLE_SPRITE + 12, BATTLE_SPRITE + 14, 14, 14);
+		Ui.groundShadow(g2d, portraitX + BATTLE_SPRITE / 2, portraitY + BATTLE_SPRITE - 4, 70, 14);
+		g2d.drawImage(portraitOf(member, player, Direction.DOWN), portraitX, portraitY, BATTLE_SPRITE, BATTLE_SPRITE, this);
 
-		g2d.setColor(Color.WHITE);
-		g2d.drawRect(menuX, menuY, MAIN_BOX_SIZE, BATTLE_MENU_HEIGHT);
-		g2d.setColor(Color.BLACK);
-		g2d.fillRect(menuX + 2, menuY + 2, MAIN_BOX_SIZE - 4, BATTLE_MENU_HEIGHT - 4);
-		g2d.setColor(Color.WHITE);
-		String title = activeMenu instanceof AttackMenu ? "SELECT ATTACK" : "BATTLE";
-		g2d.drawString(title, menuX + 15, menuY + 22);
-		g2d.drawLine(menuX + 10, menuY + 30, menuX + MAIN_BOX_SIZE - 10, menuY + 30);
+		int textX = portraitX + BATTLE_SPRITE + 24;
+		int barW = x + w - 20 - textX;
+		g2d.setFont(Ui.HEADING);
+		Ui.shadowedText(g2d, member.getName(), textX, y + 64, Color.WHITE);
+		int nameWidth = g2d.getFontMetrics().stringWidth(member.getName());
+		g2d.setFont(Ui.BODY_BOLD);
+		Ui.shadowedText(g2d, "Lv " + member.getLevel(), textX + nameWidth + 10, y + 64, Ui.TEXT_DIM);
+		if (isLead)
+			Ui.tag(g2d, "LEAD", x + w - 56, y + 63, new Color(200, 150, 30));
 
-		int rowY = menuY + 52;
-		int counter = 0;
-		for (String item : activeMenu.getDisplayNames()) {
-			String selector = counter == activeMenu.getSelectedIndex() ? "> " : "   ";
-			g2d.drawString(selector + item, menuX + 20, rowY);
-			rowY += 24;
-			counter++;
+		int tagX = textX;
+		tagX += Ui.tag(g2d, member.getElementType().name(), tagX, y + 84, Ui.elementColor(member.getElementType())) + 6;
+		if (member.isFainted())
+			Ui.tag(g2d, "FAINTED", tagX, y + 84, new Color(170, 40, 40));
+		else if (member.getStatus() != StatusEffect.NONE)
+			Ui.tag(g2d, member.getStatus().name(), tagX, y + 84, Ui.statusColor(member.getStatus()));
+
+		g2d.setFont(Ui.BODY_BOLD);
+		int hpY = y + 108;
+		Ui.shadowedText(g2d, "HP", textX, hpY, Ui.TEXT);
+		String hpText = member.getHealth() + " / " + member.getMaximumHealth();
+		Ui.shadowedText(g2d, hpText, textX + barW - g2d.getFontMetrics().stringWidth(hpText), hpY, Ui.TEXT);
+		Ui.hpBar(g2d, textX, hpY + 5, barW, 10, member.getHealth(), member.getMaximumHealth());
+
+		int expY = hpY + 34;
+		Ui.shadowedText(g2d, "EXP", textX, expY, Ui.TEXT);
+		String expText = member.getExperience() + " / " + member.getExperienceToNextLevel();
+		Ui.shadowedText(g2d, expText, textX + barW - g2d.getFontMetrics().stringWidth(expText), expY, Ui.TEXT);
+		Ui.bar(g2d, textX, expY + 5, barW, 8,
+				member.getExperience() / (double) Math.max(1, member.getExperienceToNextLevel()), Ui.EXP_BAR);
+
+		int statY = expY + 34;
+		Ui.shadowedText(g2d, "ATK", textX, statY, Ui.TEXT_DIM);
+		Ui.shadowedText(g2d, String.valueOf(member.getAttackPower()), textX + 34, statY, Color.WHITE);
+		Ui.shadowedText(g2d, "DEF", textX + 90, statY, Ui.TEXT_DIM);
+		Ui.shadowedText(g2d, String.valueOf(member.getDefense()), textX + 124, statY, Color.WHITE);
+
+		// Moves as a 2x2 grid of cards.
+		int movesTop = y + 196;
+		g2d.setFont(Ui.BODY_BOLD);
+		Ui.shadowedText(g2d, "MOVES", x + 18, movesTop, Ui.ACCENT);
+		List<Move> moves = member.getMoves();
+		int cardW = (w - 44) / 2;
+		int cardH = 30;
+		for (int i = 0; i < moves.size() && i < 4; i++) {
+			int cardX = x + 16 + (i % 2) * (cardW + 12);
+			int cardY = movesTop + 8 + (i / 2) * (cardH + 6);
+			paintMoveCard(g2d, moves.get(i), cardX, cardY, cardW, cardH);
 		}
+
+		// The screen's one option, plus how to leave.
+		int optionY = y + h - 34;
+		List<String> option = new ArrayList<String>(statsMenu.getDisplayNames());
+		g2d.setFont(Ui.BODY);
+		Ui.menuList(g2d, option, statsMenu.getSelectedIndex(), x + 14, optionY, 150, 28, 28);
+		g2d.setColor(Ui.TEXT_DIM);
+		g2d.drawString("← Back", x + w - 70, optionY + 19);
 	}
 
-	private void paintBattleGraphics(Player player, Battle battle, EnemyType enemyType, Graphics2D g2d) {
-		FontMetrics metrics = g2d.getFontMetrics();
-		int boxRight = MARGIN + MAIN_BOX_SIZE - 10;
-		long now = System.currentTimeMillis();
+	private void paintMoveCard(Graphics2D g2d, Move move, int x, int y, int w, int h) {
+		g2d.setColor(new Color(255, 255, 255, 22));
+		g2d.fillRoundRect(x, y, w, h, 10, 10);
+		g2d.setColor(new Color(255, 255, 255, 60));
+		g2d.drawRoundRect(x, y, w, h, 10, 10);
+		g2d.setFont(Ui.BODY_BOLD);
+		Ui.shadowedText(g2d, move.getName(), x + 10, y + 20, Color.WHITE);
+		String type = move.getElementType().name();
+		g2d.setFont(Ui.SMALL);
+		int tagWidth = g2d.getFontMetrics().stringWidth(type) + 10;
+		Ui.tag(g2d, type, x + w - tagWidth - 8, y + 19, Ui.elementColor(move.getElementType()));
+		g2d.setFont(Ui.BODY);
+	}
+
+	// ---------------------------------------------------------------- battle
+
+	private void paintBattleScene(Graphics2D g2d, Player player, Battle battle, EnemyType enemyType, long now) {
+		int x = SCENE_X;
+		int y = SCENE_Y;
+		int w = SCENE_W;
+		int h = SCENE_H;
+		Shape previousClip = g2d.getClip();
+		g2d.clipRect(x, y, w, h);
+
+		int horizon = y + (int) (h * 0.46);
+		g2d.setPaint(new GradientPaint(0, y, new Color(96, 146, 214), 0, horizon, new Color(196, 222, 244)));
+		g2d.fillRect(x, y, w, horizon - y);
+		g2d.setColor(new Color(132, 184, 120));
+		g2d.fillOval(x - 60, horizon - 40, w / 2 + 80, 90);
+		g2d.setColor(new Color(116, 170, 108));
+		g2d.fillOval(x + w / 2 - 40, horizon - 30, w / 2 + 120, 80);
+		g2d.setPaint(new GradientPaint(0, horizon, new Color(126, 190, 102), 0, y + h, new Color(78, 146, 74)));
+		g2d.fillRect(x, horizon, w, y + h - horizon);
+
+		int enemyCx = x + (int) (w * 0.71);
+		int enemyFloor = y + (int) (h * 0.44);
+		int playerCx = x + (int) (w * 0.27);
+		int playerFloor = y + (int) (h * 0.90);
+		paintPlatform(g2d, enemyCx, enemyFloor, 180, 42);
+		paintPlatform(g2d, playerCx, playerFloor, 200, 46);
 
 		int enemyBob = idleBobOffset(now, 500);
 		int enemyLunge = lungeOffset(now, controller.getPlayerHitAtMillis(), -1);
-		g2d.drawImage(ImageResources.getBattleEnemyImage(enemyType),
-				MARGIN + 165 + enemyLunge, MARGIN + 25 + enemyBob, 64, 64, this);
+		g2d.drawImage(ImageResources.getBattleEnemyImage(enemyType), enemyCx - BATTLE_SPRITE / 2 + enemyLunge,
+				enemyFloor - BATTLE_SPRITE + 6 + enemyBob, BATTLE_SPRITE, BATTLE_SPRITE, this);
 
 		int playerBob = idleBobOffset(now, 0);
 		int playerLunge = lungeOffset(now, controller.getEnemyHitAtMillis(), 1);
-		EnemyType activeSpecies = battle != null ? EnemyType.fromDisplayName(battle.getPlayer().getName()) : null;
-		if (activeSpecies != null)
-			g2d.drawImage(ImageResources.getBattleEnemyImage(activeSpecies),
-					MARGIN + 30 + playerLunge, MARGIN + 150 + playerBob, 64, 64, this);
-		else
-			g2d.drawImage(ImageResources.getImage(player),
-					MARGIN + 30 + playerLunge, MARGIN + 150 + playerBob, 64, 64, this);
+		// The player is seen from behind in battle, facing the enemy.
+		Image playerImage = battle != null ? portraitOf(battle.getPlayer(), player, Direction.UP)
+				: ImageResources.getImage(player, Direction.UP);
+		g2d.drawImage(playerImage, playerCx - BATTLE_SPRITE / 2 + playerLunge,
+				playerFloor - BATTLE_SPRITE + 6 + playerBob, BATTLE_SPRITE, BATTLE_SPRITE, this);
 
-		String enemyLabel = battle != null
-				? battle.getEnemy().getName() + " Lv" + battle.getEnemy().getLevel()
-				: "ENEMY";
-		g2d.drawString(enemyLabel, boxRight - metrics.stringWidth(enemyLabel), MARGIN + 110);
-		g2d.drawString(battle != null ? battle.getPlayer().getName() : "PLAYER", MARGIN + 30, MARGIN + 232);
-
+		g2d.setClip(previousClip);
 		if (battle != null) {
-			String enemyHp = "HP " + battle.getEnemy().getHealth() + "/" + battle.getEnemy().getMaximumHealth();
-			g2d.drawString(enemyHp, boxRight - metrics.stringWidth(enemyHp), MARGIN + 125);
-			g2d.drawString("Lv" + battle.getPlayer().getLevel() + "  HP " + battle.getPlayer().getHealth() + "/"
-					+ battle.getPlayer().getMaximumHealth(), MARGIN + 30, MARGIN + 247);
+			paintNamePlate(g2d, battle.getEnemy(), x + 12, y + 16, 214, false);
+			paintNamePlate(g2d, battle.getPlayer(), x + w - 12 - 224, y + (int) (h * 0.56), 224, true);
 		}
+		Ui.frame(g2d, x, y, w, h);
 	}
 
-	@SuppressWarnings("unused")
-	private void paintFixedMap(GameMap playerMap, Player player, Graphics2D g2d) {
-		for (int i = 0; i < playerMap.getWidth(); i++) {
-			for (int j = 0; j < playerMap.getHeight(); j++) {
-				if (playerMap.get(i, j) != null) {
-					Unit unit = playerMap.get(i, j);
-					g2d.drawImage(ImageResources.getImage(unit), i * 50, j * 50, this);
-					if (unit.hasCharacter())
-						g2d.drawImage(ImageResources.getImage(unit.getCharacter()),
-								i * 50, j * 50, this);
-				}
-			}
-		}
-		g2d.drawImage(ImageResources.getImage(player), player.getXPos() * 50,
-				player.getYPos() * 50, this);
+	private void paintPlatform(Graphics2D g2d, int cx, int cy, int w, int h) {
+		g2d.setColor(new Color(60, 112, 56));
+		g2d.fillOval(cx - w / 2, cy - h / 2 + 4, w, h);
+		g2d.setPaint(new GradientPaint(0, cy - h / 2, new Color(170, 214, 132), 0, cy + h / 2, new Color(104, 160, 88)));
+		g2d.fillOval(cx - w / 2, cy - h / 2, w, h - 4);
 	}
 
-	private void paintMapPlayerFixed(GameMap playerMap, Player player, Graphics2D g2d) {
-		long now = System.currentTimeMillis();
-		for (int i = -2; i < 3; i++) {
-			for (int j = -2; j < 3; j++) {
-				if (playerMap.get(player.getXPos() + i, player.getYPos() + j) != null) {
-					Unit unit = playerMap.get(player.getXPos() + i, player.getYPos() + j);
-					g2d.drawImage(ImageResources.getImage(unit), (i + 3) * 50, (j + 3) * 50, this);
-					if (unit.hasCharacter()) {
-						int phase = System.identityHashCode(unit) % IDLE_BOB_PERIOD_MS;
-						int bob = idleBobOffset(now, phase);
-						g2d.drawImage(ImageResources.getImage(unit.getCharacter()),
-								(i + 3) * 50, (j + 3) * 50 + bob, this);
-					}
-				}
-			}
+	private void paintNamePlate(Graphics2D g2d, Combatant combatant, int x, int y, int w, boolean detailed) {
+		int h = detailed ? 72 : 56;
+		Ui.panel(g2d, x, y, w, h);
+
+		g2d.setFont(Ui.BODY_BOLD);
+		Ui.shadowedText(g2d, combatant.getName(), x + 12, y + 20, Color.WHITE);
+		String level = "Lv" + combatant.getLevel();
+		int levelWidth = g2d.getFontMetrics().stringWidth(level);
+		Ui.shadowedText(g2d, level, x + w - 12 - levelWidth, y + 20, Ui.TEXT);
+		if (combatant.getStatus() != StatusEffect.NONE) {
+			String status = Ui.statusLabel(combatant.getStatus());
+			g2d.setFont(Ui.SMALL);
+			int statusWidth = g2d.getFontMetrics().stringWidth(status) + 10;
+			Ui.tag(g2d, status, x + w - 18 - levelWidth - statusWidth, y + 19, Ui.statusColor(combatant.getStatus()));
 		}
-		boolean walking = now - controller.getLastMoveAtMillis() < WALK_ANIMATION_WINDOW_MS;
-		int playerBob = walking ? -walkBobOffset(now) : idleBobOffset(now, 0);
-		g2d.drawImage(ImageResources.getImage(player, now, walking), 3 * 50, 3 * 50 + playerBob, this);
+
+		g2d.setFont(Ui.SMALL);
+		Ui.shadowedText(g2d, "HP", x + 12, y + 40, Ui.ACCENT);
+		Ui.hpBar(g2d, x + 32, y + 32, w - 44, 9, combatant.getHealth(), combatant.getMaximumHealth());
+		if (detailed) {
+			g2d.setFont(Ui.BODY_BOLD);
+			String hp = combatant.getHealth() + " / " + combatant.getMaximumHealth();
+			Ui.shadowedText(g2d, hp, x + w - 12 - g2d.getFontMetrics().stringWidth(hp), y + 58, Ui.TEXT);
+			Ui.bar(g2d, x + 12, y + 62, w - 24, 4,
+					combatant.getExperience() / (double) Math.max(1, combatant.getExperienceToNextLevel()), Ui.EXP_BAR);
+		}
+		g2d.setFont(Ui.BODY);
 	}
+
+	private void paintBattleBottom(Graphics2D g2d, Menu menu, Battle battle) {
+		int menuX = SCENE_X + SCENE_W - BATTLE_MENU_W;
+		int leftW = SCENE_W - BATTLE_MENU_W - 8;
+
+		Ui.panel(g2d, SCENE_X, BOTTOM_Y, leftW, BOTTOM_H);
+		String message = controller.getMessage();
+		g2d.setFont(Ui.BODY);
+		if (message != null) {
+			Ui.wrappedText(g2d, message, SCENE_X + 16, BOTTOM_Y + 26, leftW - 32, BOTTOM_H - 20);
+		} else if (menu instanceof AttackMenu && !((AttackMenu) menu).getMoves().isEmpty()) {
+			paintMoveDetails(g2d, ((AttackMenu) menu).getSelectedMove(), SCENE_X + 16, BOTTOM_Y + 26, leftW - 32);
+		} else if (battle != null) {
+			g2d.setFont(Ui.HEADING);
+			Ui.shadowedText(g2d, "What will", SCENE_X + 16, BOTTOM_Y + 44, Ui.TEXT);
+			Ui.shadowedText(g2d, battle.getPlayer().getName() + " do?", SCENE_X + 16, BOTTOM_Y + 66, Ui.TEXT);
+		}
+
+		Ui.panel(g2d, menuX, BOTTOM_Y, BATTLE_MENU_W, BOTTOM_H);
+		g2d.setFont(Ui.BODY);
+		List<String> items = new ArrayList<String>(menu.getDisplayNames());
+		Ui.menuList(g2d, items, menu.getSelectedIndex(), menuX + 8, BOTTOM_Y + 8, BATTLE_MENU_W - 16, BOTTOM_H - 16,
+				23);
+	}
+
+	private void paintMoveDetails(Graphics2D g2d, Move move, int x, int y, int width) {
+		g2d.setFont(Ui.HEADING);
+		Ui.shadowedText(g2d, move.getName(), x, y, Color.WHITE);
+		int nameWidth = g2d.getFontMetrics().stringWidth(move.getName());
+		Ui.tag(g2d, move.getElementType().name(), x + nameWidth + 10, y - 1, Ui.elementColor(move.getElementType()));
+
+		g2d.setFont(Ui.BODY);
+		List<String> effects = new ArrayList<String>();
+		effects.add("Power " + Math.round(move.getDamageMultiplier() * 100) + "%");
+		if (move.getInflictedStatus() != null && move.getInflictedStatus() != StatusEffect.NONE)
+			effects.add(Math.round(move.getStatusChance() * 100) + "% chance to "
+					+ Ui.capitalize(move.getInflictedStatus().name()).toLowerCase());
+		if (move.getLifestealFraction() > 0)
+			effects.add("Heals " + Math.round(move.getLifestealFraction() * 100) + "% of damage dealt");
+		if (move.getRecoilFraction() > 0)
+			effects.add("Takes " + Math.round(move.getRecoilFraction() * 100) + "% recoil");
+		if (move.getEvadeChance() > 0)
+			effects.add(Math.round(move.getEvadeChance() * 100) + "% chance to dodge back");
+		for (int i = 0; i < effects.size() && i < 4; i++)
+			Ui.shadowedText(g2d, effects.get(i), x, y + 22 + i * Ui.LINE_HEIGHT, Ui.TEXT_DIM);
+	}
+
+	// ---------------------------------------------------------------- end screens
+
+	private void paintEndScreen(Graphics2D g2d, Player player, long now, String title, Color titleColor,
+			String subtitle) {
+		Battle battle = controller.getBattle();
+		if (battle != null)
+			paintBattleScene(g2d, player, battle, controller.getEnemyType(), now);
+		else
+			paintWorld(g2d, player, now);
+		dimScene(g2d);
+		g2d.setColor(new Color(0, 0, 0, 80));
+		g2d.fillRect(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+
+		int w = 320;
+		int h = 130;
+		int x = SCENE_X + (SCENE_W - w) / 2;
+		int y = SCENE_Y + (SCENE_H - h) / 2;
+		Ui.panel(g2d, x, y, w, h);
+		g2d.setFont(Ui.TITLE.deriveFont(30f));
+		Ui.centeredText(g2d, title, x + w / 2, y + 50, titleColor);
+		g2d.setFont(Ui.BODY);
+		Ui.centeredText(g2d, subtitle, x + w / 2, y + 80, Ui.TEXT);
+		if ((now / 600) % 2 == 0)
+			Ui.centeredText(g2d, "Press " + keys.keyName(GameAction.CONFIRM) + " to continue", x + w / 2, y + 108,
+					Ui.TEXT_DIM);
+		paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, "");
+	}
+
 }

@@ -22,8 +22,9 @@ public class CharacterImage {
 		idleFrames.put(Direction.RIGHT, getImage(facingRight));
 	}
 
+	/** A single-image character (an NPC); its image may have a white background, which is cleared. */
 	public CharacterImage(URL facingDown) {
-		idleFrames.put(Direction.DOWN, getImage(facingDown));
+		idleFrames.put(Direction.DOWN, SpriteBackground.clearWhiteBackground(getImage(facingDown)));
 	}
 
 	public CharacterImage withWalkAnimation(Direction direction, SpriteAnimation animation) {
@@ -36,7 +37,12 @@ public class CharacterImage {
 	}
 
 	public Image getImage(Player character) {
-		Image image = idleFrames.get(character.getGaze());
+		return getImage(character.getGaze());
+	}
+
+	/** The still frame facing a fixed way, whichever way the character is looking right now. */
+	public Image getImage(Direction facing) {
+		Image image = idleFrames.get(facing);
 		return image != null ? image : idleFrames.get(Direction.DOWN);
 	}
 

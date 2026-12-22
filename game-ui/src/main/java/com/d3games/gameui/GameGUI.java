@@ -25,7 +25,7 @@ public class GameGUI extends JFrame {
 			add(new GameScreen(skipTitleScreen));
 			setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 			setTitle("GAME TITLE");
-			setResizable(false);
+			setResizable(true);
 			pack();
 			setLocationRelativeTo(null);
 			setVisible(true);
