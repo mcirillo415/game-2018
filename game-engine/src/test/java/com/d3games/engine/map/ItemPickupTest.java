@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import com.d3games.engine.GameManager;
@@ -12,12 +12,9 @@ import com.d3games.engine.item.ItemType;
 
 public class ItemPickupTest {
 
-	@After
-	public void cleanup() {
-		// These tests use ad-hoc GameMap ids that are never registered with
-		// GameManager, so clear the collected-pickup records they leave behind
-		// rather than letting them leak into other tests (e.g. save/load).
-		GameManager.getInstance().clearCollectedPickups();
+	@Before
+	public void setup() {
+		GameManager.getInstance().reset();
 	}
 
 	@Test

@@ -30,9 +30,7 @@ public class SaveManagerTest {
 	@Test
 	public void roundTripsPartyInventoryWalletPositionAndCollectedPickups() throws IOException {
 		GameManager gameManager = GameManager.getInstance();
-		gameManager.clearCollectedPickups();
-		gameManager.clearDefeatedNpcs();
-		gameManager.setKeyRing(new KeyRing());
+		gameManager.reset();
 
 		int mapId = gameManager.getAll().size();
 		GameMap map = new GameMap(mapId, 4, 4);

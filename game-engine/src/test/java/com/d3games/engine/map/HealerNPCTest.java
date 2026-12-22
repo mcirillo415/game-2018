@@ -13,6 +13,7 @@ public class HealerNPCTest {
 	@Test
 	public void promptHealsAndRevivesTheWholeParty() {
 		GameManager gameManager = GameManager.getInstance();
+		gameManager.reset();
 
 		Combatant damaged = new Combatant("Damaged", 30, 5, 0);
 		damaged.setHealth(10);

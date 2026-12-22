@@ -23,7 +23,7 @@ public class PartyMenuTest {
 
 	@Before
 	public void setup() {
-		GameManager.getInstance().resetForTesting();
+		GameManager.getInstance().reset();
 		starter = new Combatant("Starter", 10, 5, 0);
 		backup = new Combatant("Backup", 20, 5, 0);
 		Party party = new Party(starter);
@@ -33,7 +33,7 @@ public class PartyMenuTest {
 
 	@After
 	public void cleanup() {
-		GameManager.getInstance().resetForTesting();
+		GameManager.getInstance().reset();
 	}
 
 	@Test

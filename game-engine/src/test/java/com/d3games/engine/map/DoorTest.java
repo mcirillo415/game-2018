@@ -8,7 +8,6 @@ import org.junit.Test;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.InvalidMoveException;
-import com.d3games.engine.item.KeyRing;
 
 public class DoorTest {
 	private GameMap map1;
@@ -21,6 +20,7 @@ public class DoorTest {
 
 	@Before
 	public void setup() {
+		GameManager.getInstance().reset();
 		map1 = new GameMap(0, 1, 2);
 		map2 = new GameMap(1, 1, 2);
 		space1 = new Space();
@@ -53,7 +53,6 @@ public class DoorTest {
 	@Test
 	public void keyLockedDoorBlocksApproachUntilKeyIsHeld() {
 		GameManager gameManager = GameManager.getInstance();
-		gameManager.setKeyRing(new KeyRing());
 
 		int targetMapId = gameManager.getAll().size();
 		GameMap targetMap = new GameMap(targetMapId, 2, 2);
@@ -78,7 +77,6 @@ public class DoorTest {
 	@Test
 	public void npcDefeatLockedDoorBlocksApproachUntilThatSpecificNpcIsDefeated() {
 		GameManager gameManager = GameManager.getInstance();
-		gameManager.clearDefeatedNpcs();
 
 		int targetMapId = gameManager.getAll().size();
 		GameMap targetMap = new GameMap(targetMapId, 2, 2);

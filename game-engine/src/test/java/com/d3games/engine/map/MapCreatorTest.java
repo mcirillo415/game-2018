@@ -19,6 +19,7 @@ public class MapCreatorTest {
 		tempDir.deleteOnExit();
 
 		GameManager gameManager = GameManager.getInstance();
+		gameManager.reset();
 		int firstId = gameManager.getAll().size();
 		int secondId = firstId + 1;
 

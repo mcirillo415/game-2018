@@ -21,6 +21,7 @@ public class EditorWorldGameCompatibilityTest {
 	@Test
 	public void handBuiltWorldCoveringEveryEntityTypeLoadsThroughTheRealMapCreator() throws IOException {
 		GameManager gameManager = GameManager.getInstance();
+		gameManager.reset();
 		int alphaId = gameManager.getAll().size();
 		int betaId = alphaId + 1;
 

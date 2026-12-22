@@ -31,7 +31,7 @@ public class RoomFileRoundTripTest {
 		new RoomFileWriter().saveWorld(world, tempManifest);
 
 		GameManager gameManager = GameManager.getInstance();
-		gameManager.resetForTesting();
+		gameManager.reset();
 		int baseId = gameManager.getAll().size();
 		MapCreator.getInstance().generateWorld(tempManifest);
 
