@@ -46,7 +46,7 @@ import com.d3games.toolkit.ui.Ui;
 public class GameScreen extends JPanel {
 	private static final long serialVersionUID = 1L;
 
-	public static final String GAME_TITLE = "GAME TITLE";
+	public static final String GAME_TITLE = "PokeClone Project";
 
 	static final int TILE = 50;
 	static final int VIEW_COLS = 9;
@@ -98,10 +98,6 @@ public class GameScreen extends JPanel {
 			repaint();
 		});
 		animationTimer.start();
-	}
-
-	GameController getController() {
-		return controller;
 	}
 
 	/** Opens at the largest of a few comfortable zoom levels that still fits on the screen. */

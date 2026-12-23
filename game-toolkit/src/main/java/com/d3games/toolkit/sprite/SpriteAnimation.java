@@ -39,8 +39,4 @@ public class SpriteAnimation {
 			index += frames.length;
 		return frames[index];
 	}
-
-	public int getFrameCount() {
-		return frames.length;
-	}
 }

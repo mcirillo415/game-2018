@@ -71,7 +71,6 @@ The evolved dogs use placeholder sprites (recolored, with horns). Replace each P
 - [ ] `direWolf.png` (from Wild Dog)
 - [ ] `tideHound.png` (from Water Dog)
 - [ ] `thunderHound.png` (from Static Dog)
-- [ ] `staticDog.png` also needs a fix: its background is solid yellow, so it shows as a box in battle
 
 ### Later ideas
 

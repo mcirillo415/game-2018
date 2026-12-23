@@ -40,8 +40,6 @@ public enum TrainerType {
 			new Move("Crushing Bite", ElementType.NORMAL, 1.5, 0, 0, 0),
 			new Move("Final Howl", ElementType.NORMAL, 2.0, 0.1, 0.2, 0), Moves.SNARL, Moves.SHAKE_OFF));
 
-	private static final int FIRST_ROOM_ID = 3;
-
 	private final int roomId;
 	private final String displayName;
 	private final int maximumHealth;
@@ -72,21 +70,16 @@ public enum TrainerType {
 		return combatant;
 	}
 
-	public int getRoomId() {
-		return roomId;
-	}
-
 	public EnemyType getSpriteType() {
 		return spriteType;
 	}
 
 	/** Returns the trainer guarding the corridor room with this id, or null if it isn't a trainer room. */
 	public static TrainerType forRoomId(int roomId) {
-		int index = roomId - FIRST_ROOM_ID;
-		TrainerType[] values = values();
-		if (index < 0 || index >= values.length)
-			return null;
-		return values[index];
+		for (TrainerType trainer : values())
+			if (trainer.roomId == roomId)
+				return trainer;
+		return null;
 	}
 
 	public static boolean isFinalTrainerRoom(int roomId) {

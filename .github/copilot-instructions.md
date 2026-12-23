@@ -40,8 +40,8 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 - No dependency injection - access via static calls
 - **Thread-unsafe** if ever multi-threaded
 
-### Map File Format (world3.txt)
-The current format is comma-separated (supports multi-digit map IDs/coordinates); a legacy single-digit fixed-width format is still parsed for backward compatibility but is no longer written to any world file.
+### Map File Format (world3/)
+`manifest.txt` lists the room files. Each line of a room file is comma-separated:
 
 ```
 m,<mapId>,<width>,<height>[,<theme>]  # Create map; theme sets the ground: grass, forest, snow, ash, sand, ice, stone, wood
@@ -80,11 +80,11 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 # (Or directly: Main.java loads world3.txt from resources)
 ```
 
-**Maven Versions:** Java 11 compiler, JUnit 4.13, Commons Lang 3.10
+**Maven Versions:** Java 11 compiler, JUnit 4.13
 
 ## Integration Points
 
-1. **GameGUI Constructor**: Calls `MapCreator.getInstance().generateMap(world)`, `MenuCreator.getInstance().generateMenu()`, `MenuCreator.getInstance().generateBattleMenu()` - these populate the GameManager singleton - then adds a `GameScreen` and `pack()`s the frame
+1. **GameGUI Constructor**: Calls `MapCreator.getInstance().generateWorld(world)`, `MenuCreator.getInstance().generateMenu()`, `MenuCreator.getInstance().generateBattleMenu()` - these populate the GameManager singleton - then adds a `GameScreen` and `pack()`s the frame
 2. **Input Processing**: `GameScreen` constructs a `GameController` and registers it directly as its `KeyListener`; `GameController.keyPressed(KeyEvent)` resolves the key via `KeyBindings`, updates state, and triggers a repaint - there is no separate `handleInput()`/`InputHandler` indirection
 3. **GameController State**: Owns `gameMode`, `activeMenu`, `battle`, `player`, `message`; `GameScreen.paint()` reads all of it through getters
 4. **Cross-Module References**: pokemon-clone-core → game-ui → game-engine → game-toolkit (unidirectional dependency)
@@ -93,7 +93,7 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 
 **Adding a new entity type**:
 - Create class extending `Unit` in game-engine/map/
-- Add a case to the comma-format branch of `MapCreator.generateMap()` (e.g., `type == 'x'`)
+- Add a case to `MapCreator.parseLine()`, and to `RoomFileReader`/`RoomFileWriter` so the editor keeps it (e.g., `type == 'x'`)
 - Give it a default picture in `TileArt.styleOf()`
 
 **Describing a map object, or giving it an action**:
@@ -105,6 +105,7 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 - Menu hierarchy is built recursively (Menu.add can take another Menu)
 
 **Adding a new attack move**:
+- Any menu item that uses up the player's turn ends with `EnemyTurn.take(battle)`, which plays the enemy's turn and describes it
 - Moves live in the `Moves` catalog: weak (<100% power, strong side effect), medium, strong (150%+, recoil) and status (0% power, built with `Move.inflicting()`/`healing()`/`changingStat()`). `Move.getTier()` derives the tier from the power
 - Add the move to one or more characters' entries in `Learnset`, with the level it is learned at. Learnsets are keyed by character name, which must match `EnemyType`'s display name (or "Player")
 - A `Combatant` keeps every learned move (`getKnownMoves()`) but battles with at most 4 (`getMoves()`); `assignMove(slot, move)` changes them. The player does this from Party > member > Change Moves (`MoveSlotsMenu`, `KnownMovesMenu`)

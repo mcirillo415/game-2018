@@ -24,7 +24,7 @@ public class GameGUI extends JFrame {
 			MenuCreator.getInstance().generateBattleMenu();
 			add(new GameScreen(skipTitleScreen));
 			setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-			setTitle("GAME TITLE");
+			setTitle(GameScreen.GAME_TITLE);
 			setResizable(true);
 			pack();
 			setLocationRelativeTo(null);
