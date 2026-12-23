@@ -20,6 +20,7 @@ import javax.swing.Timer;
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.battle.Evolution;
 import com.d3games.engine.battle.Learnset;
 import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.StatusEffect;
@@ -486,6 +487,14 @@ public class GameScreen extends JPanel {
 		Ui.shadowedText(g2d, String.valueOf(member.getAttackPower()), textX + 34, statY, Color.WHITE);
 		Ui.shadowedText(g2d, "DEF", textX + 90, statY, Ui.TEXT_DIM);
 		Ui.shadowedText(g2d, String.valueOf(member.getDefense()), textX + 124, statY, Color.WHITE);
+		Evolution evolution = Evolution.of(member.getName());
+		if (evolution != null) {
+			g2d.setFont(Ui.BODY);
+			// One already past the level, from an older save, evolves on its next level-up.
+			String evolveText = "Evolves at Lv " + Math.max(evolution.getLevel(), member.getLevel() + 1);
+			Ui.shadowedText(g2d, evolveText, textX + barW - g2d.getFontMetrics().stringWidth(evolveText), statY,
+					Ui.TEXT_DIM);
+		}
 
 		// Moves as a 2x2 grid of cards.
 		int movesTop = y + 196;

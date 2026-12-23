@@ -16,6 +16,8 @@ public enum SoundEffect implements Sound {
 	CATCH_SUCCESS(new Note(392, 60), new Note(523, 60), new Note(659, 60), new Note(784, 100)),
 	CATCH_FAIL(new Note(250, 80), new Note(180, 120)),
 	LEVEL_UP(new Note(523, 70), new Note(659, 70), new Note(784, 70), new Note(1047, 120)),
+	EVOLVE(new Note(392, 80), new Note(523, 80), new Note(659, 80), new Note(784, 80), new Note(1047, 80),
+			new Note(1319, 200)),
 	FAINT(new Note(400, 80), new Note(300, 80), new Note(200, 120)),
 	GAME_OVER(new Note(392, 120), new Note(330, 120), new Note(262, 120), new Note(196, 220)),
 	ITEM_PICKUP(new Note(587, 50), new Note(880, 90)),

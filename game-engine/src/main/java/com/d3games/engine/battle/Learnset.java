@@ -37,6 +37,9 @@ public final class Learnset {
 				.at(1, Moves.BITE).at(1, Moves.SHOCK_BITE)
 				.at(4, Moves.STATIC_HOWL).at(5, Moves.QUICK_NIP).at(6, Moves.HOWL)
 				.at(7, Moves.SHAKE_OFF).at(9, Moves.THUNDER_CRASH));
+		// Evolved forms carry on with the learnset they started with.
+		for (Evolution evolution : Evolution.all())
+			BY_NAME.put(evolution.getIntoName(), of(evolution.getFromName()));
 	}
 
 	public static final class Entry {

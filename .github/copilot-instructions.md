@@ -101,6 +101,7 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 - Moves live in the `Moves` catalog: weak (<100% power, strong side effect), medium, strong (150%+, recoil) and status (0% power, built with `Move.inflicting()`/`healing()`/`changingStat()`). `Move.getTier()` derives the tier from the power
 - Add the move to one or more characters' entries in `Learnset`, with the level it is learned at. Learnsets are keyed by character name, which must match `EnemyType`'s display name (or "Player")
 - A `Combatant` keeps every learned move (`getKnownMoves()`) but battles with at most 4 (`getMoves()`); `assignMove(slot, move)` changes them. The player does this from Party > member > Change Moves (`MoveSlotsMenu`, `KnownMovesMenu`)
+- Creatures evolve inside `Combatant.levelUp()`, following the `Evolution` table (level, new name, stat gains). Evolved forms share the earlier form's learnset and need their own `EnemyType` entry for a sprite
 - Trainers (`TrainerType`) have fixed movesets instead of a learnset
 - Stat raises and drops are held by `Battle`, so they end with it
 - `AttackMoveItem` applies `TypeChart.getMultiplier(move.getElementType(), enemy.getElementType())` to damage automatically

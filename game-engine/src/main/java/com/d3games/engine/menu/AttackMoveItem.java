@@ -31,6 +31,7 @@ public class AttackMoveItem implements MenuItem {
 		Combatant player = battle.getPlayer();
 		Combatant enemy = battle.getEnemy();
 		int levelBeforeAttack = player.getLevel();
+		String nameBeforeAttack = player.getName();
 		int knownMovesBeforeAttack = player.getKnownMoves().size();
 		StatusEffect enemyStatusBefore = enemy.getStatus();
 
@@ -122,7 +123,11 @@ public class AttackMoveItem implements MenuItem {
 			}
 			if (player.getLevel() > levelBeforeAttack) {
 				resultMessage.append(" Leveled up to level ").append(player.getLevel()).append("!");
-				SoundPlayer.play(SoundEffect.LEVEL_UP);
+				boolean evolved = !player.getName().equals(nameBeforeAttack);
+				SoundPlayer.play(evolved ? SoundEffect.EVOLVE : SoundEffect.LEVEL_UP);
+				if (evolved)
+					resultMessage.append(" ").append(nameBeforeAttack).append(" evolved into ")
+							.append(player.getName()).append("!");
 				List<Move> known = player.getKnownMoves();
 				for (Move learned : known.subList(knownMovesBeforeAttack, known.size())) {
 					resultMessage.append(" Learned ").append(learned.getName()).append("!");

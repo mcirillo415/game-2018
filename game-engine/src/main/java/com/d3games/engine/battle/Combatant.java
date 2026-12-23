@@ -19,7 +19,7 @@ public class Combatant {
 
 	public static final int MAX_MOVES = 4;
 
-	private final String name;
+	private String name;
 	private int maximumHealth;
 	private int attackPower;
 	private int defense;
@@ -246,9 +246,21 @@ public class Combatant {
 		maximumHealth += LEVEL_UP_HEALTH_GAIN;
 		attackPower += LEVEL_UP_ATTACK_GAIN;
 		defense += LEVEL_UP_DEFENSE_GAIN;
+		evolveIfReady();
 		health = maximumHealth;
 		experienceToNextLevel = experienceToLevel(level);
 		learnMovesForLevel();
+	}
+
+	/** Takes on its evolved form's name and extra stats. Its moves, type and level carry over. */
+	private void evolveIfReady() {
+		Evolution evolution = Evolution.of(name);
+		if (evolution == null || level < evolution.getLevel())
+			return;
+		name = evolution.getIntoName();
+		maximumHealth += evolution.getHealthGain();
+		attackPower += evolution.getAttackGain();
+		defense += evolution.getDefenseGain();
 	}
 
 	private static int experienceToLevel(int level) {
