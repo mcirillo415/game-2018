@@ -7,30 +7,16 @@ import java.util.Map;
 
 import com.d3games.engine.map.DialogueNPC;
 import com.d3games.engine.map.Direction;
-import com.d3games.engine.map.Door;
 import com.d3games.engine.map.HealerNPC;
-import com.d3games.engine.map.ItemPickup;
 import com.d3games.engine.map.NPC;
-import com.d3games.engine.map.Obstacle;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.ShopNPC;
-import com.d3games.engine.map.Space;
-import com.d3games.engine.map.Unit;
-import com.d3games.engine.map.WildGrass;
 import com.d3games.toolkit.sprite.SimpleImage;
 import com.d3games.toolkit.sprite.SpriteAnimation;
 import com.d3games.toolkit.sprite.SpriteBackground;
 
 public class ImageResources {
 
-	private static Map<Class<?>, SimpleImage> simpleImages = new HashMap<>();
-	static {
-		put(Space.class, "grass.png");
-		put(Door.class, "door.png");
-		put(Obstacle.class, "brick.png");
-		put(WildGrass.class, "wildGrass.png");
-		put(ItemPickup.class, "itemPickup.png");
-	}
 	private static Map<Class<?>, CharacterImage> characterImages = new HashMap<>();
 	static {
 		put(NPC.class, new CharacterImage(getURL("characters/npc/dog.png")));
@@ -59,26 +45,24 @@ public class ImageResources {
 					new SimpleImage(getURL(enemyType.getImagePath())).getImage())));
 	}
 	
-	private static void put(Class<? extends Unit> clazz, String imagePath) {
-		put(clazz, new SimpleImage(getURL(imagePath)));
-	}
-	
 	private static URL getURL(String imagePath) {
 		return ImageResources.class.getResource(imagePath);
-	}
-	
-	public static void put(Class<? extends Unit> clazz, SimpleImage image) {
-		simpleImages.put(clazz, image);
 	}
 	
 	public static void put(Class<? extends Player> clazz, CharacterImage image) {
 		characterImages.put(clazz, image);
 	}
 	
-	public static Image getImage(Unit space) {
-		return simpleImages.get(space.getClass()).getImage();
+	/** A character standing on the map. Trainers look like the dog you will face in their battle. */
+	public static Image getMapImage(Player character) {
+		if (character.getClass() == NPC.class && ((NPC) character).initiatesBattle()) {
+			TrainerType trainer = TrainerType.forRoomId(character.getMap().getId());
+			if (trainer != null)
+				return getBattleEnemyImage(trainer.getSpriteType());
+		}
+		return getImage(character);
 	}
-	
+
 	public static Image getImage(Player player) {
 		return characterImages.get(player.getClass()).getImage(player);
 	}

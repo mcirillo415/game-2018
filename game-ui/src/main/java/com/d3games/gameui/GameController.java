@@ -148,10 +148,8 @@ public class GameController extends KeyAdapter {
 				if (action == GameAction.MENU) {
 					if (inBattleSubmenu())
 						backToBattleMenu();
-					else {
-						setActiveMenu(GameManager.getInstance().getMainMenu());
-						gameMode = GameMode.WORLD_MAP;
-					}
+					else
+						closeMenu();
 				}
 				else if (action == GameAction.BATTLE) {
 					setActiveMenu(GameManager.getInstance().getBattleMenu());
@@ -172,6 +170,8 @@ public class GameController extends KeyAdapter {
 				else if (action == GameAction.MOVE_LEFT) {
 					if (inBattleSubmenu())
 						backToBattleMenu();
+					else if (activeMenu instanceof ShopMenu)
+						closeMenu();
 					else {
 						Menu previous = activeMenu.back();
 						if (previous != null)
@@ -213,6 +213,13 @@ public class GameController extends KeyAdapter {
 			openMenu(result.getMenu());
 		else if (result.getMessage() != null)
 			showMenuMessage(result.getMessage());
+		else if (result.isClose())
+			closeMenu();
+	}
+
+	private void closeMenu() {
+		setActiveMenu(GameManager.getInstance().getMainMenu());
+		gameMode = GameMode.WORLD_MAP;
 	}
 
 	private void openMenu(Menu newMenu) {

@@ -14,6 +14,8 @@ public class EditorCell {
 	}
 
 	private GroundType groundType = GroundType.EMPTY;
+	private String style;
+	private double encounterChance = 1.0;
 
 	private String pickupKind;
 	private int pickupAmount;
@@ -37,6 +39,25 @@ public class EditorCell {
 
 	public void setGroundType(GroundType groundType) {
 		this.groundType = groundType;
+		style = null;
+	}
+
+	/** The tile's picture, or null for the ground type's default. Changing the ground type clears it. */
+	public String getStyle() {
+		return style;
+	}
+
+	public void setStyle(String style) {
+		this.style = style;
+	}
+
+	/** For wild grass: the chance of a battle on each step. */
+	public double getEncounterChance() {
+		return encounterChance;
+	}
+
+	public void setEncounterChance(double encounterChance) {
+		this.encounterChance = encounterChance;
 	}
 
 	public String getPickupKind() {

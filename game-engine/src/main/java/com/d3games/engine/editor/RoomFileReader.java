@@ -70,6 +70,8 @@ public class RoomFileReader {
 					? Integer.parseInt(values[0].substring(1))
 					: Integer.parseInt(values[1]);
 			roomHolder[0] = new EditorRoom(id, roomName, x, y);
+			if (values.length > valueOffset)
+				roomHolder[0].setTheme(values[valueOffset]);
 			return;
 		}
 		requireRoom(roomHolder, roomFile);
@@ -77,10 +79,14 @@ public class RoomFileReader {
 		EditorCell cell = roomHolder[0].getCell(x, y);
 		if (type == 's') {
 			cell.setGroundType(EditorCell.GroundType.SPACE);
+		} else if (type == 't') {
+			cell.setStyle(values[valueOffset]);
 		} else if (type == 'o') {
 			cell.setGroundType(EditorCell.GroundType.OBSTACLE);
 		} else if (type == 'w') {
 			cell.setGroundType(EditorCell.GroundType.WILD_GRASS);
+			if (values.length > valueOffset)
+				cell.setEncounterChance(Double.parseDouble(values[valueOffset]));
 		} else if (type == 'i') {
 			cell.setGroundType(EditorCell.GroundType.ITEM_PICKUP);
 			cell.setPickupKind(values[valueOffset]);

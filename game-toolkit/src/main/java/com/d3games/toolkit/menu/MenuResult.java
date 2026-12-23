@@ -1,8 +1,9 @@
 package com.d3games.toolkit.menu;
 
-/** What choosing a menu item led to: another menu to show, a message to show, or neither. */
+/** What choosing a menu item led to: a menu to show, a message to show, closing the menu, or nothing. */
 public final class MenuResult {
 	private static final MenuResult NONE = new MenuResult(null, null);
+	private static final MenuResult CLOSE = new MenuResult(null, null);
 
 	private final Menu menu;
 	private final String message;
@@ -23,6 +24,15 @@ public final class MenuResult {
 	/** Nothing for the UI to show. */
 	public static MenuResult none() {
 		return NONE;
+	}
+
+	/** Leave the menu altogether, e.g. for an "Exit" item. */
+	public static MenuResult close() {
+		return CLOSE;
+	}
+
+	public boolean isClose() {
+		return this == CLOSE;
 	}
 
 	/** The menu to open, or null. */

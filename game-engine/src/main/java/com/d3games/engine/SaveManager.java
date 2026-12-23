@@ -21,9 +21,12 @@ import com.d3games.engine.item.Inventory;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.item.KeyRing;
 import com.d3games.engine.item.Wallet;
+import com.d3games.engine.map.ItemPickup;
 import com.d3games.engine.map.MapCoordinate;
+import com.d3games.engine.map.Obstacle;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.Space;
+import com.d3games.engine.map.Unit;
 
 public class SaveManager {
 	private static SaveManager instance;
@@ -197,7 +200,13 @@ public class SaveManager {
 			int mapId = Integer.parseInt(parts[0]);
 			int x = Integer.parseInt(parts[1]);
 			int y = Integer.parseInt(parts[2]);
-			gameManager.get(mapId).replace(new Space(), x, y);
+			// A save from before the map was changed can point at what is now a wall or a door.
+			Unit savedTile = gameManager.get(mapId).get(x, y);
+			if (savedTile instanceof ItemPickup) {
+				Space collectedTile = new Space();
+				collectedTile.setStyle(savedTile.getStyle());
+				gameManager.get(mapId).replace(collectedTile, x, y);
+			}
 			gameManager.recordPickupCollected(mapId, x, y);
 		}
 
@@ -217,6 +226,14 @@ public class SaveManager {
 		int playerMapId = Integer.parseInt(playerParts[0]);
 		int playerX = Integer.parseInt(playerParts[1]);
 		int playerY = Integer.parseInt(playerParts[2]);
-		gameManager.getPlayer().setPos(gameManager.get(playerMapId).get(playerX, playerY));
+		Unit savedPosition = gameManager.get(playerMapId).get(playerX, playerY);
+		if (canStandOn(savedPosition, gameManager.getPlayer()))
+			gameManager.getPlayer().setPos(savedPosition);
+	}
+
+	/** False when the map has changed since the save and something else is there now. */
+	private static boolean canStandOn(Unit tile, Player player) {
+		return tile != null && !(tile instanceof Obstacle)
+				&& (!tile.hasCharacter() || tile.getCharacter() == player);
 	}
 }

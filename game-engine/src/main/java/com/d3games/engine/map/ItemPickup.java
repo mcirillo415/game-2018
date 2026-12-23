@@ -33,8 +33,14 @@ public class ItemPickup extends Space {
 		GameManager.getInstance().recordPickupCollected(map.getId(), xLoc, yLoc);
 
 		Space collectedTile = new Space();
+		collectedTile.setStyle(getStyle());
 		map.replace(collectedTile, xLoc, yLoc);
 		return collectedTile;
+	}
+
+	/** The name of the key lying here, or null if this is something else. */
+	public String getKeyName() {
+		return kind.startsWith(KEY_PREFIX) ? kind.substring(KEY_PREFIX.length()) : null;
 	}
 
 	private String buildPickupMessage() {

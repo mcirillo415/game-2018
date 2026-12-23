@@ -161,7 +161,7 @@ public class GameScreen extends JPanel {
 						"Your party will be healed.");
 			} else if (gameMode == GameMode.GAME_COMPLETE) {
 				paintEndScreen(g2d, player, now, "GAME COMPLETE!", new Color(110, 230, 120),
-						"You defeated every corridor trainer!");
+						"You defeated the Champion!");
 			}
 		}
 		paintTransition(g2d, now);
@@ -355,19 +355,19 @@ public class GameScreen extends JPanel {
 		// One extra ring of tiles, so the edge being slid into view is never blank.
 		for (int i = -centerCol - 1; i <= centerCol + 1; i++) {
 			for (int j = -centerRow - 1; j <= centerRow + 1; j++) {
+				int x = SCENE_X + (i + centerCol) * TILE + offsetX;
+				int y = SCENE_Y + (j + centerRow) * TILE + offsetY;
+				TileArt.paint(g2d, map, player.getXPos() + i, player.getYPos() + j, x, y, TILE, now);
 				Unit unit = map.get(player.getXPos() + i, player.getYPos() + j);
 				if (unit == null)
 					continue;
-				int x = SCENE_X + (i + centerCol) * TILE + offsetX;
-				int y = SCENE_Y + (j + centerRow) * TILE + offsetY;
-				g2d.drawImage(ImageResources.getImage(unit), x, y, TILE, TILE, this);
 				// The player's own tile holds the player as its character too. Skip it here so the
 				// player is drawn once, below, with its walk animation; drawing it here as well
 				// left a still, idle-bobbing ghost behind the walking sprite.
 				if (unit.hasCharacter() && unit.getCharacter() != player) {
 					int phase = System.identityHashCode(unit) % IDLE_BOB_PERIOD_MS;
 					Ui.groundShadow(g2d, x + TILE / 2, y + TILE - 5, 30, 8);
-					g2d.drawImage(ImageResources.getImage(unit.getCharacter()), x, y + idleBobOffset(now, phase),
+					g2d.drawImage(ImageResources.getMapImage(unit.getCharacter()), x, y + idleBobOffset(now, phase),
 							TILE, TILE, this);
 				}
 			}

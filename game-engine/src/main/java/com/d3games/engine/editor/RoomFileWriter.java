@@ -22,12 +22,15 @@ public class RoomFileWriter {
 
 	public void saveRoom(EditorRoom room, File roomFile) throws IOException {
 		try (BufferedWriter writer = new BufferedWriter(new FileWriter(roomFile, false))) {
-			writer.write("m" + room.getId() + "," + room.getWidth() + "," + room.getHeight());
+			writer.write("m" + room.getId() + "," + room.getWidth() + "," + room.getHeight()
+					+ (room.getTheme() != null ? "," + room.getTheme() : ""));
 			writer.newLine();
 			for (int x = 0; x < room.getWidth(); x++) {
 				for (int y = 0; y < room.getHeight(); y++) {
 					EditorCell cell = room.getCell(x, y);
 					writeGroundLine(writer, room.getId(), x, y, cell);
+					if (cell.getStyle() != null)
+						write(writer, "t," + room.getId() + "," + x + "," + y + "," + cell.getStyle());
 					writeCharacterLine(writer, room.getId(), x, y, cell);
 				}
 			}
@@ -44,7 +47,7 @@ public class RoomFileWriter {
 				write(writer, "o" + prefix);
 				break;
 			case WILD_GRASS:
-				write(writer, "w" + prefix);
+				write(writer, "w" + prefix + (cell.getEncounterChance() < 1 ? "," + cell.getEncounterChance() : ""));
 				break;
 			case ITEM_PICKUP:
 				write(writer, "i" + prefix + "," + cell.getPickupKind() + "," + cell.getPickupAmount());

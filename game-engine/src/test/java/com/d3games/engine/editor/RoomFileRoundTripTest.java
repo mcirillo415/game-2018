@@ -29,6 +29,10 @@ public class RoomFileRoundTripTest {
 		File tempDir = Files.createTempDirectory("roomfileroundtrip").toFile();
 		File tempManifest = new File(tempDir, "manifest.txt");
 		new RoomFileWriter().saveWorld(world, tempManifest);
+		for (File original : REAL_MANIFEST.getParentFile().listFiles())
+			assertEquals("The editor should save " + original.getName() + " unchanged",
+					Files.readAllLines(original.toPath()),
+					Files.readAllLines(new File(tempDir, original.getName()).toPath()));
 
 		GameManager gameManager = GameManager.getInstance();
 		gameManager.reset();
@@ -36,16 +40,17 @@ public class RoomFileRoundTripTest {
 		MapCreator.getInstance().generateWorld(tempManifest);
 
 		GameMap hometown = findRoomByName(gameManager, baseId, "hometown");
-		assertEquals(7, hometown.getWidth());
-		assertEquals(5, hometown.getHeight());
+		assertEquals(17, hometown.getWidth());
+		assertEquals(13, hometown.getHeight());
+		assertEquals("grass", hometown.getTheme());
+		assertEquals("tree", hometown.get(0, 0).getStyle());
 
-		GameMap corridor4 = findRoomByName(gameManager, baseId, "corridor_4");
-		Door lockedDoor = (Door) corridor4.get(1, 9);
-		assertEquals(Door.LockType.KEY, lockedDoor.getLockType());
+		Door keyDoor = (Door) findRoomByName(gameManager, baseId, "ember_ridge").get(12, 0);
+		assertEquals(Door.LockType.KEY, keyDoor.getLockType());
+		assertEquals("gate", keyDoor.getStyle());
 
-		GameMap corridor5 = findRoomByName(gameManager, baseId, "corridor_5");
-		Door npcLockedDoor = (Door) corridor5.get(1, 9);
-		assertEquals(Door.LockType.NPC_DEFEAT, npcLockedDoor.getLockType());
+		Door npcDoor = (Door) findRoomByName(gameManager, baseId, "frostbite_pass").get(7, 0);
+		assertEquals(Door.LockType.NPC_DEFEAT, npcDoor.getLockType());
 	}
 
 	private GameMap findRoomByName(GameManager gameManager, int baseId, String name) {

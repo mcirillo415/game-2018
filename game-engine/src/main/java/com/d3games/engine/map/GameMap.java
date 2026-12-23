@@ -8,6 +8,7 @@ public class GameMap {
 	private Unit[][] map;
 	String worldName;
 	private String roomName;
+	private String theme;
 
 	public GameMap(int id, int x, int y) {
 		this.id = id;
@@ -38,6 +39,15 @@ public class GameMap {
 
 	public void setRoomName(String roomName) {
 		this.roomName = roomName;
+	}
+
+	/** The room's setting, e.g. "snow", which decides its base ground; null for the default. */
+	public String getTheme() {
+		return theme;
+	}
+
+	public void setTheme(String theme) {
+		this.theme = theme;
 	}
 
 	public void add(Unit unit, int x, int y) {

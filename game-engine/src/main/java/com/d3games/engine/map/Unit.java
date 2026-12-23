@@ -7,6 +7,7 @@ public abstract class Unit {
 	protected int xLoc;
 	protected int yLoc;
 	private Player character;
+	private String style;
 
 	public Unit() {
 	}
@@ -31,6 +32,15 @@ public abstract class Unit {
 
 	public GameMap getMap() {
 		return map;
+	}
+
+	/** Which picture the UI should draw for this tile, e.g. "path" or "tree"; null for the default. */
+	public String getStyle() {
+		return style;
+	}
+
+	public void setStyle(String style) {
+		this.style = style;
 	}
 
 	public abstract String toFile();

@@ -28,7 +28,8 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 - **GameController**: `KeyAdapter` that owns all game session state (`gameMode`, `activeMenu`, `battle`, `player`, `message`) and processes key presses. Runs an `onChange` callback (`GameScreen::repaint`) after each key press
 - **KeyBindings / GameAction**: `KeyBindings` (in `game-toolkit`; the instance is owned by `GameController`) loads `keybindings.properties` from the classpath and resolves a raw key code to a `GameAction` enum value (`MOVE_UP/DOWN/LEFT/RIGHT`, `CONFIRM`, `MENU`, `BATTLE`); `GameController` branches on the resolved action, never on raw `KeyEvent` codes
 - **Camera System**: Player-fixed viewport shows 5x5 tile area around player (not full map)
-- **Image Resources**: `ImageResources` maps `Unit` subclasses to sprites, and `EnemyType` values to battle sprites (`getBattleEnemyImage(EnemyType)`)
+- **TileArt**: draws each map tile as the room theme's ground plus the tile's style, and fills the area beyond a room's edge
+- **Image Resources**: `ImageResources` maps characters to sprites, and `EnemyType` values to battle sprites (`getBattleEnemyImage(EnemyType)`)
 - **Rendering**: `paintMapPlayerFixed()`, `paintMenu()`, `paintBattleGraphics()`, `paintBattleMenu()`, `paintGameOver()` handle visual output; layout uses fixed pixel constants (not `getHeight()`-relative math) so content can't overlap or clip, and the frame is `pack()`ed around `GameScreen.getPreferredSize()` rather than a hardcoded outer size
 
 ## Critical Patterns
@@ -43,10 +44,12 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 The current format is comma-separated (supports multi-digit map IDs/coordinates); a legacy single-digit fixed-width format is still parsed for backward compatibility but is no longer written to any world file.
 
 ```
-m,<mapId>,<width>,<height>            # Create map
+m,<mapId>,<width>,<height>[,<theme>]  # Create map; theme sets the ground: grass, forest, snow, ash, sand, ice, stone, wood
 s,<mapId>,<x>,<y>                     # Add Space (walkable)
 o,<mapId>,<x>,<y>                     # Add Obstacle
-w,<mapId>,<x>,<y>                     # Add WildGrass (chance to trigger a battle on entry)
+w,<mapId>,<x>,<y>[,<chance>]          # Add WildGrass; battle chance per step, 1.0 if omitted
+t,<mapId>,<x>,<y>,<style>             # Style the tile already placed there: names a PNG in game-ui's tiles/ folder
+                                      # ("gate" doors draw themselves open or locked)
 d,<mapId>,<x>,<y>,<targetMapId>,<targetX>,<targetY>   # Door to another map
 p,<mapId>,<x>,<y>                     # Player starting position
 n,<mapId>,<x>,<y>[,<initiatesBattle>] # NPC; trailing bool is optional, defaults to true
@@ -59,6 +62,7 @@ n,<mapId>,<x>,<y>[,<initiatesBattle>] # NPC; trailing bool is optional, defaults
 ### Testing Conventions
 - Use JUnit 4 (@Before, @Test, @Test(expected=...))
 - Tests in `game-engine/src/test/` parallel source structure
+- `WorldReachabilityTest` walks the shipped world (`world3/`) and fails if a room, pickup, door or character can't be reached
 - MapTest/DoorTest verify movement rules and boundary conditions
 - Don't test rendering (GameScreen) - complex Swing initialization
 
@@ -87,7 +91,7 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 **Adding a new entity type**:
 - Create class extending `Unit` in game-engine/map/
 - Add a case to the comma-format branch of `MapCreator.generateMap()` (e.g., `type == 'x'`)
-- Add image resource to game-ui resources/ and register it in `ImageResources`
+- Give it a default picture in `TileArt.styleOf()`
 
 **Adding menu items**:
 - Edit `MenuCreator.generateMenu()` to call `mainMenu.add("Label", item)`, where `item` is a `MenuItem` (a lambda returning a `MenuResult` works)

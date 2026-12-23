@@ -9,9 +9,9 @@ import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.StatusEffect;
 
 /**
- * The eight trainer battles guarding corridor_3 through corridor_10, one per room id, in
+ * The eight trainer battles of pebble_path (room 3) through champion_hall (room 10), one per room id, in
  * escalating difficulty order. Unlike wild EnemyType encounters, these are fixed rather than
- * random, so the corridor gauntlet always plays out the same way from start to finish.
+ * random, so the journey always plays out the same way from start to finish.
  */
 public enum TrainerType {
 	PEBBLE(3, "Pebble", 60, 9, 1, 2, ElementType.NORMAL, EnemyType.WILD_DOG, Arrays.asList(

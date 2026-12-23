@@ -14,7 +14,7 @@ import com.d3games.engine.GameManager;
 public class MapCreatorTest {
 
 	@Test
-	public void loadsMultipleRoomFilesAndResolvesNumericAndNamedDoorTargets() throws IOException {
+	public void loadsMultipleRoomFilesAndResolvesNamedDoorTargetsInEitherDirection() throws IOException {
 		File tempDir = Files.createTempDirectory("mapcreatortest").toFile();
 		tempDir.deleteOnExit();
 
@@ -27,7 +27,7 @@ public class MapCreatorTest {
 				"m" + firstId + ",2,2",
 				"s" + firstId + ",0,0",
 				"s" + firstId + ",1,0",
-				"d" + firstId + ",0,1," + secondId + ",1,0");
+				"d" + firstId + ",0,1,second,1,0");
 		writeFile(new File(tempDir, "second.txt"),
 				"m" + secondId + ",2,2",
 				"s" + secondId + ",0,0",

@@ -2,6 +2,7 @@ package com.d3games.engine;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -22,6 +23,7 @@ import com.d3games.engine.item.Wallet;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.ItemPickup;
 import com.d3games.engine.map.MapCoordinate;
+import com.d3games.engine.map.Obstacle;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.Space;
 
@@ -119,5 +121,29 @@ public class SaveManagerTest {
 
 		assertTrue(gameManager.getKeyRing().has("BronzeKey"));
 		assertTrue(gameManager.isNpcDefeated(guardLocation));
+	}
+
+	@Test
+	public void savePointingAtWhatIsNowAWallLeavesThePlayerAndWallAlone() throws IOException {
+		GameManager gameManager = GameManager.getInstance();
+		gameManager.reset();
+		GameMap map = new GameMap(0, 3, 1);
+		gameManager.add(map);
+		map.add(new Space(), 0, 0);
+		map.add(new Space(), 1, 0);
+		Player player = new Player(map.get(1, 0));
+		gameManager.setPlayer(player);
+		gameManager.recordPickupCollected(0, 1, 0);
+		File saveFile = Files.createTempFile("savemanagertest", ".txt").toFile();
+		saveFile.deleteOnExit();
+		SaveManager.getInstance().save(saveFile);
+
+		player.setPos(map.get(0, 0));
+		Obstacle wall = new Obstacle();
+		map.replace(wall, 1, 0);
+		SaveManager.getInstance().load(saveFile);
+
+		assertEquals(0, player.getXPos());
+		assertSame(wall, map.get(1, 0));
 	}
 }

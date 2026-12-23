@@ -6,6 +6,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Scanner;
 
@@ -34,17 +35,25 @@ public class MapCreator {
 
 	public void generateWorld(File manifestFile) throws IOException {
 		Map<String, Integer> roomNameToId = new HashMap<String, Integer>();
+		Map<String, File> roomFiles = new LinkedHashMap<String, File>();
 		try (Scanner manifestScanner = new Scanner(manifestFile)) {
 			while (manifestScanner.hasNextLine()) {
 				String manifestLine = manifestScanner.nextLine().trim();
 				if (manifestLine.isEmpty() || manifestLine.indexOf('=') < 0)
 					continue;
 				String[] parts = manifestLine.split("=", 2);
-				String roomName = parts[0].trim();
-				File roomFile = new File(manifestFile.getParentFile(), parts[1].trim());
-				try (Scanner roomScanner = new Scanner(roomFile)) {
-					while (roomScanner.hasNextLine())
-						parseLine(roomScanner.nextLine(), roomFile, roomName, roomNameToId);
+				roomFiles.put(parts[0].trim(), new File(manifestFile.getParentFile(), parts[1].trim()));
+			}
+		}
+		// Every room is created before anything is placed, so a door can name a room listed after its own.
+		for (boolean creatingRooms : new boolean[] { true, false }) {
+			for (Map.Entry<String, File> room : roomFiles.entrySet()) {
+				try (Scanner roomScanner = new Scanner(room.getValue())) {
+					while (roomScanner.hasNextLine()) {
+						String line = roomScanner.nextLine();
+						if (line.startsWith("m") == creatingRooms)
+							parseLine(line, room.getValue(), room.getKey(), roomNameToId);
+					}
 				}
 			}
 		}
@@ -77,12 +86,19 @@ public class MapCreator {
 					newMap.setRoomName(roomName);
 					roomNameToId.put(roomName, mapRef);
 				}
+				if (values.length > valueOffset)
+					newMap.setTheme(values[valueOffset]);
+			} else if (type == 't') {
+				gameManager.get(mapRef).get(x, y).setStyle(values[valueOffset]);
 			} else if (type == 's') {
 				gameManager.get(mapRef).add(new Space(), x, y);
 			} else if (type == 'o') {
 				gameManager.get(mapRef).add(new Obstacle(), x, y);
 			} else if (type == 'w') {
-				gameManager.get(mapRef).add(new WildGrass(), x, y);
+				double chance = values.length > valueOffset
+						? Double.parseDouble(values[valueOffset])
+						: WildGrass.ALWAYS_ENCOUNTER;
+				gameManager.get(mapRef).add(new WildGrass(chance), x, y);
 			} else if (type == 'd') {
 				int targetRef = resolveMapRef(values[valueOffset], roomNameToId);
 				int targetX = Integer.parseInt(values[valueOffset + 1]);

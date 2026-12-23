@@ -7,22 +7,16 @@ import java.util.Map;
 
 import javax.swing.ImageIcon;
 
+import com.d3games.engine.editor.EditorCell;
 import com.d3games.engine.editor.EditorCell.CharacterType;
-import com.d3games.engine.editor.EditorCell.GroundType;
+import com.d3games.gameui.TileArt;
 
 /** Loads the same sprite PNGs the live game uses (via com.d3games.gameui's resources), so the editor renders identically. */
 public class EditorSprites {
 
-	private static final Map<GroundType, Image> GROUND_IMAGES = new EnumMap<>(GroundType.class);
 	private static final Map<CharacterType, Image> CHARACTER_IMAGES = new EnumMap<>(CharacterType.class);
 
 	static {
-		GROUND_IMAGES.put(GroundType.SPACE, load("/com/d3games/gameui/grass.png"));
-		GROUND_IMAGES.put(GroundType.OBSTACLE, load("/com/d3games/gameui/brick.png"));
-		GROUND_IMAGES.put(GroundType.WILD_GRASS, load("/com/d3games/gameui/wildGrass.png"));
-		GROUND_IMAGES.put(GroundType.ITEM_PICKUP, load("/com/d3games/gameui/itemPickup.png"));
-		GROUND_IMAGES.put(GroundType.DOOR, load("/com/d3games/gameui/door.png"));
-
 		CHARACTER_IMAGES.put(CharacterType.NPC, load("/com/d3games/gameui/characters/npc/dog.png"));
 		CHARACTER_IMAGES.put(CharacterType.SHOP, load("/com/d3games/gameui/characters/npc/shopkeeper.png"));
 		CHARACTER_IMAGES.put(CharacterType.DIALOGUE, load("/com/d3games/gameui/characters/npc/villager.png"));
@@ -40,8 +34,22 @@ public class EditorSprites {
 		return new ImageIcon(url).getImage();
 	}
 
-	public static Image getGroundImage(GroundType groundType) {
-		return GROUND_IMAGES.get(groundType);
+	/** The picture on top of a cell's ground, or null for bare ground. */
+	public static Image getTileImage(EditorCell cell, String theme, int x, int y) {
+		if (cell.getStyle() != null)
+			return TileArt.image("gate".equals(cell.getStyle()) ? "gate_open" : cell.getStyle(), x, y, 0);
+		switch (cell.getGroundType()) {
+		case OBSTACLE:
+			return TileArt.image("brick", x, y, 0);
+		case WILD_GRASS:
+			return TileArt.image(TileArt.wildGrassStyle(theme), x, y, 0);
+		case ITEM_PICKUP:
+			return TileArt.image("itemPickup", x, y, 0);
+		case DOOR:
+			return TileArt.image("door", x, y, 0);
+		default:
+			return null;
+		}
 	}
 
 	public static Image getCharacterImage(CharacterType characterType) {

@@ -50,18 +50,32 @@ public class Door extends Unit {
 		requiredNpc = npc;
 	}
 
+	/** The tile this door leads to, locked or not. */
+	public Unit getTarget() {
+		return GameManager.getInstance().get(targetKey).get(targetX, targetY);
+	}
+
 	public LockType getLockType() {
 		return lockType;
 	}
 
+	/** Whether the lock, if there is one, still holds. */
+	public boolean isLocked() {
+		if (lockType == LockType.KEY)
+			return !GameManager.getInstance().getKeyRing().has(requiredKeyName);
+		if (lockType == LockType.NPC_DEFEAT)
+			return !GameManager.getInstance().isNpcDefeated(requiredNpc);
+		return false;
+	}
+
 	@Override
 	public Unit approach() {
-		if (lockType == LockType.KEY && !GameManager.getInstance().getKeyRing().has(requiredKeyName))
+		if (isLocked() && lockType == LockType.KEY)
 			throw new InvalidMoveException("This door is locked. You need the " + requiredKeyName + ".");
-		if (lockType == LockType.NPC_DEFEAT && !GameManager.getInstance().isNpcDefeated(requiredNpc))
+		if (isLocked())
 			throw new InvalidMoveException("This door is locked until you defeat the guard.");
 
-		Unit target = GameManager.getInstance().get(targetKey).get(targetX, targetY);
+		Unit target = getTarget();
 		if (target == null)
 			throw new InvalidMoveException("Door locked!");
 		return target;

@@ -15,6 +15,7 @@ import com.d3games.engine.editor.EditorCell.CharacterType;
 import com.d3games.engine.editor.EditorCell.GroundType;
 import com.d3games.engine.editor.EditorRoom;
 import com.d3games.engine.editor.EditorWorld;
+import com.d3games.gameui.TileArt;
 
 /** Renders the active room as a grid of sprites and applies the selected palette Tool on click. */
 public class MapEditorPanel extends JPanel {
@@ -76,9 +77,10 @@ public class MapEditorPanel extends JPanel {
 					g2d.drawLine(px, py, px + CELL_SIZE, py + CELL_SIZE);
 					g2d.drawLine(px, py + CELL_SIZE, px + CELL_SIZE, py);
 				} else {
-					Image groundImage = EditorSprites.getGroundImage(cell.getGroundType());
-					if (groundImage != null)
-						g2d.drawImage(groundImage, px, py, CELL_SIZE, CELL_SIZE, this);
+					g2d.drawImage(TileArt.ground(activeRoom.getTheme(), x, y), px, py, CELL_SIZE, CELL_SIZE, this);
+					Image tileImage = EditorSprites.getTileImage(cell, activeRoom.getTheme(), x, y);
+					if (tileImage != null)
+						g2d.drawImage(tileImage, px, py, CELL_SIZE, CELL_SIZE, this);
 				}
 
 				if (cell.getCharacterType() != CharacterType.NONE) {
@@ -111,14 +113,17 @@ public class MapEditorPanel extends JPanel {
 
 	private void applyGroundTool(EditorCell cell, GroundType type) {
 		GroundType previous = cell.getGroundType();
+		String previousStyle = cell.getStyle();
 		cell.setGroundType(type);
 		boolean confirmed = true;
 		if (type == GroundType.DOOR)
 			confirmed = EditorDialogs.configureDoor(this, world, activeRoom, cell);
 		else if (type == GroundType.ITEM_PICKUP)
 			confirmed = EditorDialogs.configureItemPickup(this, cell);
-		if (!confirmed)
+		if (!confirmed) {
 			cell.setGroundType(previous);
+			cell.setStyle(previousStyle);
+		}
 	}
 
 	private void applyCharacterTool(EditorCell cell, CharacterType type) {

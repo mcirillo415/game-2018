@@ -3,6 +3,7 @@ package com.d3games.engine.editor;
 public class EditorRoom {
 	private final int id;
 	private String name;
+	private String theme;
 	private final int width;
 	private final int height;
 	private final EditorCell[][] cells;
@@ -28,6 +29,14 @@ public class EditorRoom {
 
 	public void setName(String name) {
 		this.name = name;
+	}
+
+	public String getTheme() {
+		return theme;
+	}
+
+	public void setTheme(String theme) {
+		this.theme = theme;
 	}
 
 	public int getWidth() {
