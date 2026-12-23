@@ -1,11 +1,16 @@
 package com.d3games.engine.battle;
 
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import com.d3games.engine.map.MapCoordinate;
 
 public class Battle {
 	private static final double PARALYSIS_SKIP_CHANCE = 0.25;
+	private static final int MAX_STAT_STAGE = 3;
+	private static final double STAT_STAGE_STEP = 0.25;
 
 	private final Party party;
 	private final Combatant enemy;
@@ -15,7 +20,10 @@ public class Battle {
     private Combatant currentTurn;
 	private MoveSelector enemyMoveSelector = new RandomMoveSelector();
 	private Move lastEnemyMove;
+	private String lastEnemyMoveEffect = "";
 	private boolean lastEnemyActionSkippedByParalysis;
+	/** Raised and lowered stats. Kept here, not on the combatants, so they end with the battle. */
+	private final Map<Combatant, Map<Stat, Integer>> statStages = new HashMap<Combatant, Map<Stat, Integer>>();
 
 	public Battle(Party party, Combatant enemy) {
 		this(party, enemy, true);
@@ -69,7 +77,7 @@ public class Battle {
 		if (lastEnemyActionSkippedByParalysis)
 			return " " + enemy.getName() + " is paralyzed and can't move!";
 		if (lastEnemyMove != null)
-			return " " + enemy.getName() + " used " + lastEnemyMove.getName() + "!";
+			return " " + enemy.getName() + " used " + lastEnemyMove.getName() + "!" + lastEnemyMoveEffect;
 		return "";
 	}
 
@@ -109,7 +117,31 @@ public class Battle {
 		if (move != null)
 			applyMoveStatus(move, enemy);
 		resolveEnemyOutcome(player);
+		applyEnemyStatusDamage(player);
+	}
 
+	/** Uses the active member's status move on this turn, returning a description of what it did. */
+	public String playerStatusMove(Move move) {
+		ensureActive();
+		Combatant player = party.getActive();
+		String effect = applyStatusMove(move, player, enemy);
+		applyEnemyStatusDamage(player);
+		return effect;
+	}
+
+	/** How much a raised or lowered stat currently scales by; 1.0 when unchanged. */
+	public double getStatMultiplier(Combatant combatant, Stat stat) {
+		int stage = getStatStage(combatant, stat);
+		double scale = 1 + STAT_STAGE_STEP * Math.abs(stage);
+		return stage >= 0 ? scale : 1 / scale;
+	}
+
+	public int getStatStage(Combatant combatant, Stat stat) {
+		Map<Stat, Integer> stages = statStages.get(combatant);
+		return stages == null ? 0 : stages.getOrDefault(stat, 0);
+	}
+
+	private void applyEnemyStatusDamage(Combatant player) {
 		if (isActive()) {
 			int statusDamage = enemy.applyStatusDamage();
 			if (statusDamage > 0) {
@@ -131,17 +163,10 @@ public class Battle {
 			lastEnemyActionSkippedByParalysis = false;
 			Move move = enemyMoveSelector.selectMove(enemy, player);
 			lastEnemyMove = move;
-			double effectiveness = TypeChart.getMultiplier(move.getElementType(), player.getElementType());
-			int rawDamage = Math.max(1, (int) Math.round(enemy.getAttackPower() * move.getDamageMultiplier() * effectiveness));
-			int actualDamage = applyDefense(rawDamage, player);
-			System.out.printf("%s used %s!%n", enemy.getName(), move.getName());
-			System.out.printf("%s attacks %s for %d damage.%n",
-					enemy.getName(), player.getName(), actualDamage);
-			player.takeDamage(actualDamage);
-			System.out.printf("%s has %d/%d HP remaining.%n",
-					player.getName(), player.getHealth(), player.getMaximumHealth());
-			applyMoveStatus(move, player);
-			resolvePlayerOutcome(player);
+			if (move.isStatusMove())
+				lastEnemyMoveEffect = applyStatusMove(move, enemy, player);
+			else
+				enemyDamagingMove(move, player);
 		}
 
 		if (isActive() && party.getActive() == player) {
@@ -151,6 +176,22 @@ public class Battle {
 				resolvePlayerOutcome(player);
 			}
 		}
+	}
+
+	private void enemyDamagingMove(Move move, Combatant player) {
+		lastEnemyMoveEffect = "";
+		double effectiveness = TypeChart.getMultiplier(move.getElementType(), player.getElementType());
+		int rawDamage = Math.max(1, (int) Math.round(enemy.getAttackPower() * move.getDamageMultiplier()
+				* effectiveness * getStatMultiplier(enemy, Stat.ATTACK)));
+		int actualDamage = applyDefense(rawDamage, player);
+		System.out.printf("%s used %s!%n", enemy.getName(), move.getName());
+		System.out.printf("%s attacks %s for %d damage.%n",
+				enemy.getName(), player.getName(), actualDamage);
+		player.takeDamage(actualDamage);
+		System.out.printf("%s has %d/%d HP remaining.%n",
+				player.getName(), player.getHealth(), player.getMaximumHealth());
+		applyMoveStatus(move, player);
+		resolvePlayerOutcome(player);
 	}
 
 	public void escape() {
@@ -194,6 +235,46 @@ public class Battle {
 		}
 	}
 
+	private String applyStatusMove(Move move, Combatant user, Combatant target) {
+		StringBuilder effect = new StringBuilder();
+		StatusEffect targetStatusBefore = target.getStatus();
+		applyMoveStatus(move, target);
+		if (target.getStatus() != targetStatusBefore)
+			effect.append(" ").append(target.getName()).append(" was afflicted with ")
+					.append(target.getStatus()).append("!");
+		else if (move.getInflictedStatus() != StatusEffect.NONE && targetStatusBefore == StatusEffect.NONE)
+			effect.append(" But it missed!");
+
+		int healthBefore = user.getHealth();
+		user.heal((int) Math.round(user.getMaximumHealth() * move.getHealFraction()));
+		if (user.getHealth() > healthBefore)
+			effect.append(" ").append(user.getName()).append(" recovered ")
+					.append(user.getHealth() - healthBefore).append(" HP!");
+		if (move.curesStatus() && user.getStatus() != StatusEffect.NONE) {
+			effect.append(" ").append(user.getName()).append(" is no longer affected by ")
+					.append(user.getStatus()).append("!");
+			user.setStatus(StatusEffect.NONE);
+		}
+
+		if (move.getStatStages() != 0) {
+			Combatant changed = move.getStatStages() > 0 ? user : target;
+			boolean didChange = shiftStat(changed, move.getChangedStat(), move.getStatStages());
+			effect.append(" ").append(changed.getName()).append("'s ")
+					.append(move.getChangedStat().name().toLowerCase())
+					.append(didChange ? "" : " can't go any")
+					.append(move.getStatStages() > 0 ? (didChange ? " rose!" : " higher!")
+							: (didChange ? " fell!" : " lower!"));
+		}
+		return effect.length() == 0 ? " But it had no effect." : effect.toString();
+	}
+
+	private boolean shiftStat(Combatant combatant, Stat stat, int stages) {
+		int before = getStatStage(combatant, stat);
+		int after = Math.max(-MAX_STAT_STAGE, Math.min(MAX_STAT_STAGE, before + stages));
+		statStages.computeIfAbsent(combatant, c -> new EnumMap<Stat, Integer>(Stat.class)).put(stat, after);
+		return after != before;
+	}
+
 	private void applyMoveStatus(Move move, Combatant target) {
 		if (move.getInflictedStatus() == StatusEffect.NONE)
 			return;
@@ -213,6 +294,7 @@ public class Battle {
 	private int applyDefense(int damage, Combatant target) {
 		if (damage < 0)
 			throw new IllegalArgumentException("Damage cannot be negative");
-		return Math.max(1, damage - target.getDefense());
+		int reduced = (int) Math.round(damage / getStatMultiplier(target, Stat.DEFENSE));
+		return Math.max(1, reduced - target.getDefense());
 	}
 }

@@ -17,7 +17,7 @@ public class Combatant {
 	private static final int POISON_DAMAGE_DIVISOR = 8;
 	private static final int BURN_DAMAGE_DIVISOR = 16;
 
-	private static final Move DEFAULT_MOVE = new Move("Tackle", ElementType.NORMAL, 1.0, 0, 0, 0);
+	public static final int MAX_MOVES = 4;
 
 	private final String name;
 	private int maximumHealth;
@@ -28,7 +28,9 @@ public class Combatant {
 	private int experience;
 	private int experienceToNextLevel;
 	private ElementType elementType = ElementType.NORMAL;
-	private List<Move> moves = new ArrayList<Move>(Collections.singletonList(DEFAULT_MOVE));
+	/** The moves usable in battle, always drawn from knownMoves. */
+	private List<Move> moves = new ArrayList<Move>(Collections.singletonList(Moves.TACKLE));
+	private List<Move> knownMoves = new ArrayList<Move>(moves);
 	private StatusEffect status = StatusEffect.NONE;
 
 	public Combatant(String name, int maximumHealth) {
@@ -71,6 +73,7 @@ public class Combatant {
 		this.experienceToNextLevel = other.experienceToNextLevel;
 		this.elementType = other.elementType;
 		this.moves = new ArrayList<Move>(other.moves);
+		this.knownMoves = new ArrayList<Move>(other.knownMoves);
 		this.status = other.status;
 	}
 
@@ -126,8 +129,53 @@ public class Combatant {
 		return Collections.unmodifiableList(moves);
 	}
 
+	/** Replaces everything this combatant knows with just these moves, all of them usable. */
 	public void setMoves(List<Move> moves) {
+		if (moves.size() > MAX_MOVES)
+			throw new IllegalArgumentException("At most " + MAX_MOVES + " moves can be usable at once");
 		this.moves = new ArrayList<Move>(moves);
+		this.knownMoves = new ArrayList<Move>(moves);
+	}
+
+	/** Every move learned so far, usable or not. */
+	public List<Move> getKnownMoves() {
+		return Collections.unmodifiableList(knownMoves);
+	}
+
+	/** Adds a move, making it usable at once if a slot is free. False if it was already known. */
+	public boolean learnMove(Move move) {
+		for (Move known : knownMoves)
+			if (known.getName().equals(move.getName()))
+				return false;
+		knownMoves.add(move);
+		if (moves.size() < MAX_MOVES)
+			moves.add(move);
+		return true;
+	}
+
+	/** Learns whatever its learnset offers up to its current level that it doesn't know yet. */
+	public void learnMovesForLevel() {
+		for (Move move : Learnset.of(name).upTo(level))
+			learnMove(move);
+	}
+
+	/** Starts over with exactly the moves its learnset gives by its level, the latest ones usable. */
+	public void resetMovesToLearnset() {
+		List<Move> learned = Learnset.of(name).upTo(level);
+		if (learned.isEmpty())
+			return;
+		knownMoves = learned;
+		moves = new ArrayList<Move>(learned.subList(Math.max(0, learned.size() - MAX_MOVES), learned.size()));
+	}
+
+	/** Puts a known move in a slot. If it is already in another slot, the two slots swap. */
+	public void assignMove(int slot, Move move) {
+		if (!knownMoves.contains(move))
+			throw new IllegalArgumentException(name + " doesn't know " + move.getName());
+		int currentSlot = moves.indexOf(move);
+		Move replaced = moves.set(slot, move);
+		if (currentSlot >= 0)
+			moves.set(currentSlot, replaced);
 	}
 
 	public StatusEffect getStatus() {
@@ -200,6 +248,7 @@ public class Combatant {
 		defense += LEVEL_UP_DEFENSE_GAIN;
 		health = maximumHealth;
 		experienceToNextLevel = experienceToLevel(level);
+		learnMovesForLevel();
 	}
 
 	private static int experienceToLevel(int level) {

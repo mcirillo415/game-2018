@@ -20,14 +20,15 @@ import javax.swing.Timer;
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.battle.Learnset;
 import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.StatusEffect;
 import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.Unit;
-import com.d3games.engine.menu.AttackMenu;
 import com.d3games.engine.menu.MemberStatsMenu;
+import com.d3games.engine.menu.MovePreview;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.menu.Menu;
 import com.d3games.toolkit.ui.Ui;
@@ -407,7 +408,12 @@ public class GameScreen extends JPanel {
 			paintMemberStats(g2d, (MemberStatsMenu) menu, player);
 		else
 			paintMenuPanel(g2d, menu);
-		paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, menuHint());
+		if (menu instanceof MovePreview && controller.getMessage() == null) {
+			Ui.panel(g2d, SCENE_X, BOTTOM_Y, SCENE_W, BOTTOM_H);
+			paintMoveDetails(g2d, ((MovePreview) menu).getSelectedMove(), SCENE_X + 16, BOTTOM_Y + 26);
+		} else {
+			paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, menuHint());
+		}
 	}
 
 	private void paintMenuPanel(Graphics2D g2d, Menu menu) {
@@ -485,6 +491,12 @@ public class GameScreen extends JPanel {
 		int movesTop = y + 196;
 		g2d.setFont(Ui.BODY_BOLD);
 		Ui.shadowedText(g2d, "MOVES", x + 18, movesTop, Ui.ACCENT);
+		Learnset.Entry next = Learnset.of(member.getName()).nextAfter(member.getLevel());
+		if (next != null) {
+			g2d.setFont(Ui.BODY);
+			String nextText = "Next: " + next.getMove().getName() + " at Lv " + next.getLevel();
+			Ui.shadowedText(g2d, nextText, x + w - 16 - g2d.getFontMetrics().stringWidth(nextText), movesTop, Ui.TEXT_DIM);
+		}
 		List<Move> moves = member.getMoves();
 		int cardW = (w - 44) / 2;
 		int cardH = 30;
@@ -494,13 +506,13 @@ public class GameScreen extends JPanel {
 			paintMoveCard(g2d, moves.get(i), cardX, cardY, cardW, cardH);
 		}
 
-		// The screen's one option, plus how to leave.
-		int optionY = y + h - 34;
+		// The screen's options, plus how to leave.
+		int optionY = y + h - 52;
 		List<String> option = statsMenu.getDisplayNames();
 		g2d.setFont(Ui.BODY);
-		Ui.menuList(g2d, option, statsMenu.getSelectedIndex(), x + 14, optionY, 150, 28, 28);
+		Ui.menuList(g2d, option, statsMenu.getSelectedIndex(), x + 14, optionY, 150, 46, 23);
 		g2d.setColor(Ui.TEXT_DIM);
-		g2d.drawString("← Back", x + w - 70, optionY + 19);
+		g2d.drawString("← Back", x + w - 70, optionY + 39);
 	}
 
 	private void paintMoveCard(Graphics2D g2d, Move move, int x, int y, int w, int h) {
@@ -610,8 +622,8 @@ public class GameScreen extends JPanel {
 		g2d.setFont(Ui.BODY);
 		if (message != null) {
 			Ui.wrappedText(g2d, message, SCENE_X + 16, BOTTOM_Y + 26, leftW - 32, BOTTOM_H - 20);
-		} else if (menu instanceof AttackMenu && !((AttackMenu) menu).getMoves().isEmpty()) {
-			paintMoveDetails(g2d, ((AttackMenu) menu).getSelectedMove(), SCENE_X + 16, BOTTOM_Y + 26, leftW - 32);
+		} else if (menu instanceof MovePreview) {
+			paintMoveDetails(g2d, ((MovePreview) menu).getSelectedMove(), SCENE_X + 16, BOTTOM_Y + 26);
 		} else if (battle != null) {
 			g2d.setFont(Ui.HEADING);
 			Ui.shadowedText(g2d, "What will", SCENE_X + 16, BOTTOM_Y + 44, Ui.TEXT);
@@ -625,7 +637,7 @@ public class GameScreen extends JPanel {
 				23);
 	}
 
-	private void paintMoveDetails(Graphics2D g2d, Move move, int x, int y, int width) {
+	private void paintMoveDetails(Graphics2D g2d, Move move, int x, int y) {
 		g2d.setFont(Ui.HEADING);
 		Ui.shadowedText(g2d, move.getName(), x, y, Color.WHITE);
 		int nameWidth = g2d.getFontMetrics().stringWidth(move.getName());
@@ -633,7 +645,17 @@ public class GameScreen extends JPanel {
 
 		g2d.setFont(Ui.BODY);
 		List<String> effects = new ArrayList<String>();
-		effects.add("Power " + Math.round(move.getDamageMultiplier() * 100) + "%");
+		String tier = Ui.capitalize(move.getTier().name());
+		effects.add(move.isStatusMove() ? tier + " move"
+				: tier + "  ·  Power " + Math.round(move.getDamageMultiplier() * 100) + "%");
+		if (move.getHealFraction() > 0)
+			effects.add("Restores " + Math.round(move.getHealFraction() * 100) + "% of max HP");
+		if (move.curesStatus())
+			effects.add("Cures poison, burn and paralysis");
+		if (move.getStatStages() != 0)
+			effects.add((move.getStatStages() > 0 ? "Raises own " : "Lowers enemy ")
+					+ move.getChangedStat().name().toLowerCase()
+					+ (Math.abs(move.getStatStages()) > 1 ? " sharply" : ""));
 		if (move.getInflictedStatus() != null && move.getInflictedStatus() != StatusEffect.NONE)
 			effects.add(Math.round(move.getStatusChance() * 100) + "% chance to "
 					+ Ui.capitalize(move.getInflictedStatus().name()).toLowerCase());

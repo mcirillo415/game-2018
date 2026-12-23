@@ -18,7 +18,7 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 - **Map System**: `GameMap` holds a 2D grid of `Unit` objects (coordinate-based, bounds-checked)
 - **Entity Hierarchy**: `Unit` base class; `Player`, `Space`, `Obstacle`, `Door`, `WildGrass`, `NPC` are subclasses
 - **Player Movement**: `Player.move(Direction)` validates moves, throws `InvalidMoveException` on collisions
-- **Battle System**: `Battle` runs a turn-based exchange between two `Combatant`s (name, HP, attack power, defense); `AttackMenu` offers 4 differentiated moves (`AttackMoveItem`: damage multiplier, recoil, lifesteal, evade chance)
+- **Battle System**: `Battle` runs a turn-based exchange between two `Combatant`s (name, HP, attack power, defense); `AttackMenu` offers the active member's 4 assigned moves (`AttackMoveItem`: damage multiplier, recoil, lifesteal, evade chance, or a status move's effect)
 - **Battle Triggers**: `GameManager.triggerBattle()`/`isBattlePending()`/`clearPendingBattle()` is a generic pending-battle flag set by `WildGrass.approach()` (chance-based) and `NPC.prompt()` (when `initiatesBattle` is true, the default); `GameController` picks it up after any world-map action
 - **Configuration**: `MapCreator` parses world files (see map format below)
 - **Menu System**: `MenuCreator` builds hierarchical menus; `Menu`/`MenuItem`/`MenuResult` live in `game-toolkit` (`com.d3games.toolkit.menu`), and the game's own menus and items in `engine.menu`. `MenuItem.trigger()` returns a `MenuResult` (open a menu, show a message, or nothing), which `GameController.handleMenuResult()` acts on
@@ -98,8 +98,11 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 - Menu hierarchy is built recursively (Menu.add can take another Menu)
 
 **Adding a new attack move**:
-- Moves are per-`Combatant` (`Combatant.getMoves()`/`setMoves()`), not global — `AttackMenu` is rebuilt fresh from `battle.getPlayer().getMoves()` each time "Attack" is selected (`AttackItem`)
-- Create a `new Move(name, elementType, damageMultiplier, recoilFraction, lifestealFraction, evadeChance)` and add it to a species' moveset (e.g. `EnemyType`'s per-constant move list) or the player's starter moveset (`GameManager.getParty()`)
+- Moves live in the `Moves` catalog: weak (<100% power, strong side effect), medium, strong (150%+, recoil) and status (0% power, built with `Move.inflicting()`/`healing()`/`changingStat()`). `Move.getTier()` derives the tier from the power
+- Add the move to one or more characters' entries in `Learnset`, with the level it is learned at. Learnsets are keyed by character name, which must match `EnemyType`'s display name (or "Player")
+- A `Combatant` keeps every learned move (`getKnownMoves()`) but battles with at most 4 (`getMoves()`); `assignMove(slot, move)` changes them. The player does this from Party > member > Change Moves (`MoveSlotsMenu`, `KnownMovesMenu`)
+- Trainers (`TrainerType`) have fixed movesets instead of a learnset
+- Stat raises and drops are held by `Battle`, so they end with it
 - `AttackMoveItem` applies `TypeChart.getMultiplier(move.getElementType(), enemy.getElementType())` to damage automatically
 
 **Fixing movement bugs**:

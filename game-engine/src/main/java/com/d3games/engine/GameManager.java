@@ -3,14 +3,9 @@ package com.d3games.engine;
 import java.util.ArrayList;
 import java.util.List;
 
-import java.util.Arrays;
-
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.Combatant;
-import com.d3games.engine.battle.ElementType;
-import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.Party;
-import com.d3games.engine.battle.StatusEffect;
 import com.d3games.engine.item.Inventory;
 import com.d3games.engine.item.KeyRing;
 import com.d3games.engine.item.Wallet;
@@ -99,11 +94,7 @@ public class GameManager {
 	public Party getParty() {
 		if (state.party == null) {
 			Combatant starter = new Combatant("Player", 100, 20, 5);
-			starter.setMoves(Arrays.asList(
-					new Move("Tackle", ElementType.NORMAL, 1.0, 0, 0, 0),
-					new Move("Power Bite", ElementType.NORMAL, 1.5, 0.15, 0, 0),
-					new Move("Quick Nip", ElementType.NORMAL, 0.6, 0, 0, 0.4, StatusEffect.PARALYSIS, 0.3),
-					new Move("Leech Bite", ElementType.NORMAL, 0.7, 0, 0.5, 0)));
+			starter.resetMovesToLearnset();
 			state.party = new Party(starter);
 		}
 		return state.party;

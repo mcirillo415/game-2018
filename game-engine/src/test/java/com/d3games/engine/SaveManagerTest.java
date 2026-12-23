@@ -9,12 +9,15 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.junit.Test;
 
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.ElementType;
 import com.d3games.engine.battle.Move;
+import com.d3games.engine.battle.Moves;
 import com.d3games.engine.battle.Party;
 import com.d3games.engine.battle.StatusEffect;
 import com.d3games.engine.item.ItemType;
@@ -101,7 +104,8 @@ public class SaveManagerTest {
 		assertEquals(ElementType.ICE, loadedLeader.getElementType());
 		assertEquals(17, loadedLeader.getHealth());
 		assertEquals(9, loadedLeader.getExperience());
-		assertEquals(2, loadedLeader.getMoves().size());
+		// The two saved moves, then the ones a level 3 Ice Dog has earned filling the free slots.
+		assertEquals(4, loadedLeader.getMoves().size());
 		assertEquals("Frost Bite", loadedLeader.getMoves().get(1).getName());
 		assertEquals(StatusEffect.PARALYSIS, loadedLeader.getMoves().get(1).getInflictedStatus());
 		assertEquals(0.2, loadedLeader.getMoves().get(1).getStatusChance(), 0.0001);
@@ -145,5 +149,56 @@ public class SaveManagerTest {
 
 		assertEquals(0, player.getXPos());
 		assertSame(wall, map.get(1, 0));
+	}
+
+	private static GameManager smallWorld() {
+		GameManager gameManager = GameManager.getInstance();
+		gameManager.reset();
+		GameMap map = new GameMap(0, 1, 1);
+		gameManager.add(map);
+		map.add(new Space(), 0, 0);
+		gameManager.setPlayer(new Player(map.get(0, 0)));
+		return gameManager;
+	}
+
+	@Test
+	public void keepsAssignedAndSpareMovesIncludingStatusEffects() throws IOException {
+		GameManager gameManager = smallWorld();
+		Combatant dog = new Combatant("Water Dog", 75, 9, 2, 5);
+		dog.resetMovesToLearnset();
+		dog.assignMove(0, Moves.BITE);
+		File saveFile = Files.createTempFile("savemanagertest", ".txt").toFile();
+		saveFile.deleteOnExit();
+		gameManager.setParty(new Party(dog));
+		SaveManager.getInstance().save(saveFile);
+		SaveManager.getInstance().load(saveFile);
+
+		Combatant loaded = gameManager.getParty().getActive();
+		assertEquals(names(dog.getMoves()), names(loaded.getMoves()));
+		assertEquals(5, loaded.getKnownMoves().size());
+		Move soothe = loaded.getKnownMoves().stream().filter(m -> m.getName().equals("Soothe")).findFirst().get();
+		assertEquals(0.35, soothe.getHealFraction(), 0.0001);
+		assertTrue(soothe.isStatusMove());
+	}
+
+	@Test
+	public void olderSaveKeepsItsMovesAndGainsTheOnesEarnedByLevel() throws IOException {
+		GameManager gameManager = smallWorld();
+		File saveFile = Files.createTempFile("savemanagertest", ".txt").toFile();
+		saveFile.deleteOnExit();
+		Files.write(saveFile.toPath(), Arrays.asList("player=0,0,0", "wallet=20", "inventory=POTION:3",
+				"party.active=0", "party.member=Player,5,140,32,9,140,0,NORMAL",
+				"party.move=0,Tackle,NORMAL,1.0,0.0,0.0,0.0", "party.move=0,Power Bite,NORMAL,1.5,0.15,0.0,0.0",
+				"party.move=0,Quick Nip,NORMAL,0.6,0.0,0.0,0.4", "party.move=0,Leech Bite,NORMAL,0.7,0.0,0.5,0.0"));
+		SaveManager.getInstance().load(saveFile);
+
+		Combatant loaded = gameManager.getParty().getActive();
+		assertEquals(Arrays.asList("Tackle", "Power Bite", "Quick Nip", "Leech Bite"), names(loaded.getMoves()));
+		assertEquals(Arrays.asList("Tackle", "Power Bite", "Quick Nip", "Leech Bite", "Howl", "Flame Snap",
+				"Water Snap", "Shake Off"), names(loaded.getKnownMoves()));
+	}
+
+	private static List<String> names(List<Move> moves) {
+		return moves.stream().map(Move::getName).collect(Collectors.toList());
 	}
 }

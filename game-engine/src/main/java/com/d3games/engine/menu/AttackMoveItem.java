@@ -1,10 +1,13 @@
 package com.d3games.engine.menu;
 
+import java.util.List;
+
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Move;
+import com.d3games.engine.battle.Stat;
 import com.d3games.engine.battle.StatusEffect;
 import com.d3games.engine.battle.TypeChart;
 import com.d3games.engine.sound.SoundEffect;
@@ -28,6 +31,7 @@ public class AttackMoveItem implements MenuItem {
 		Combatant player = battle.getPlayer();
 		Combatant enemy = battle.getEnemy();
 		int levelBeforeAttack = player.getLevel();
+		int knownMovesBeforeAttack = player.getKnownMoves().size();
 		StatusEffect enemyStatusBefore = enemy.getStatus();
 
 		boolean paralyzed = battle.rollParalysisSkip(player);
@@ -36,10 +40,19 @@ public class AttackMoveItem implements MenuItem {
 		boolean tookRecoil = false;
 		int healedAmount = 0;
 		int damage = 0;
+		String statusMoveEffect = "";
 
-		if (!paralyzed) {
+		if (!paralyzed && move.isStatusMove()) {
+			statusMoveEffect = battle.playerStatusMove(move);
+			SoundPlayer.play(SoundEffect.STATUS_MOVE);
+			// Poison or burn can still finish the enemy off at the end of the turn.
+			enemyDefeated = battle.getState() == BattleState.PLAYER_WON;
+			if (enemyDefeated)
+				SoundPlayer.play(SoundEffect.FAINT);
+		} else if (!paralyzed) {
 			effectiveness = TypeChart.getMultiplier(move.getElementType(), enemy.getElementType());
-			damage = Math.max(1, (int) Math.round(player.getAttackPower() * move.getDamageMultiplier() * effectiveness));
+			damage = Math.max(1, (int) Math.round(player.getAttackPower() * move.getDamageMultiplier()
+					* effectiveness * battle.getStatMultiplier(player, Stat.ATTACK)));
 			battle.playerAttack(damage, move);
 			if (effectiveness > 1.0)
 				SoundPlayer.play(SoundEffect.SUPER_EFFECTIVE);
@@ -80,12 +93,12 @@ public class AttackMoveItem implements MenuItem {
 		if (paralyzed) {
 			resultMessage.append(player.getName()).append(" is paralyzed and can't move!");
 		} else {
-			resultMessage.append(move.getName()).append(" selected.");
+			resultMessage.append(move.getName()).append(" selected.").append(statusMoveEffect);
 			if (effectiveness > 1.0)
 				resultMessage.append(" It's super effective!");
 			else if (effectiveness < 1.0)
 				resultMessage.append(" It's not very effective...");
-			if (enemyStatusBefore == StatusEffect.NONE && enemy.getStatus() != StatusEffect.NONE)
+			if (!move.isStatusMove() && enemyStatusBefore == StatusEffect.NONE && enemy.getStatus() != StatusEffect.NONE)
 				resultMessage.append(" ").append(enemy.getName()).append(" was afflicted with ")
 						.append(enemy.getStatus()).append("!");
 			if (tookRecoil)
@@ -110,6 +123,12 @@ public class AttackMoveItem implements MenuItem {
 			if (player.getLevel() > levelBeforeAttack) {
 				resultMessage.append(" Leveled up to level ").append(player.getLevel()).append("!");
 				SoundPlayer.play(SoundEffect.LEVEL_UP);
+				List<Move> known = player.getKnownMoves();
+				for (Move learned : known.subList(knownMovesBeforeAttack, known.size())) {
+					resultMessage.append(" Learned ").append(learned.getName()).append("!");
+					if (!player.getMoves().contains(learned))
+						resultMessage.append(" Assign it from the Party menu.");
+				}
 			}
 		}
 		if (battle.getState() == BattleState.PLAYER_LOST) {

@@ -10,6 +10,7 @@ public enum SoundEffect implements Sound {
 	MENU_MOVE(new Note(220, 30)),
 	MENU_SELECT(new Note(440, 30), new Note(660, 40)),
 	ATTACK_HIT(new Note(150, 70)),
+	STATUS_MOVE(new Note(494, 50), new Note(587, 70)),
 	SUPER_EFFECTIVE(new Note(523, 60), new Note(659, 60), new Note(784, 80)),
 	NOT_VERY_EFFECTIVE(new Note(300, 60), new Note(220, 90)),
 	CATCH_SUCCESS(new Note(392, 60), new Note(523, 60), new Note(659, 60), new Note(784, 100)),

@@ -7,7 +7,7 @@ import java.util.List;
 import com.d3games.engine.battle.Move;
 import com.d3games.toolkit.menu.Menu;
 
-public class AttackMenu extends Menu {
+public class AttackMenu extends Menu implements MovePreview {
 	private final List<Move> moves;
 
 	public AttackMenu(List<Move> moves) {
@@ -18,6 +18,7 @@ public class AttackMenu extends Menu {
 	}
 
 	/** The move under the cursor, so the UI can show its details before it is chosen. */
+	@Override
 	public Move getSelectedMove() {
 		return moves.get(getSelectedIndex());
 	}

@@ -6,6 +6,7 @@ import java.util.List;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.ElementType;
 import com.d3games.engine.battle.Move;
+import com.d3games.engine.battle.Moves;
 import com.d3games.engine.battle.StatusEffect;
 
 /**
@@ -25,15 +26,15 @@ public enum TrainerType {
 			new Move("Glacial Bite", ElementType.ICE, 1.4, 0, 0, 0))),
 	TORRENT(6, "Torrent", 105, 16, 4, 8, ElementType.WATER, EnemyType.WATER_DOG, Arrays.asList(
 			new Move("Bite", ElementType.NORMAL, 1.0, 0, 0, 0),
-			new Move("Riptide", ElementType.WATER, 1.4, 0, 0.1, 0))),
+			Moves.RIPTIDE)),
 	FANG(7, "Fang", 120, 19, 5, 10, ElementType.NORMAL, EnemyType.WILD_DOG, Arrays.asList(
 			new Move("Savage Bite", ElementType.NORMAL, 1.3, 0, 0, 0, StatusEffect.POISON, 0.3),
 			new Move("Rampage", ElementType.NORMAL, 1.6, 0.1, 0, 0))),
 	BLAZE(8, "Blaze", 135, 22, 6, 12, ElementType.FIRE, EnemyType.ANGRY_DOG, Arrays.asList(
-			new Move("Flame Bite", ElementType.FIRE, 1.4, 0, 0, 0, StatusEffect.BURN, 0.35),
-			new Move("Inferno", ElementType.FIRE, 1.8, 0.15, 0, 0))),
+			Moves.FLAME_BITE,
+			Moves.INFERNO)),
 	GLACIER(9, "Glacier", 150, 25, 7, 14, ElementType.ICE, EnemyType.ICE_DOG, Arrays.asList(
-			new Move("Ice Fang", ElementType.ICE, 1.4, 0, 0, 0),
+			Moves.ICE_FANG,
 			new Move("Blizzard Bite", ElementType.ICE, 1.8, 0, 0, 0.2))),
 	CHAMPION(10, "Champion", 180, 30, 9, 16, ElementType.NORMAL, EnemyType.WILD_DOG, Arrays.asList(
 			new Move("Crushing Bite", ElementType.NORMAL, 1.5, 0, 0, 0),

@@ -7,7 +7,6 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +15,7 @@ import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.ElementType;
 import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.Party;
+import com.d3games.engine.battle.Stat;
 import com.d3games.engine.battle.StatusEffect;
 import com.d3games.engine.item.Inventory;
 import com.d3games.engine.item.ItemType;
@@ -72,10 +72,13 @@ public class SaveManager {
 						+ member.getStatus());
 				writer.newLine();
 				for (Move move : member.getMoves()) {
-					writer.write("party.move=" + i + "," + move.getName() + "," + move.getElementType() + ","
-							+ move.getDamageMultiplier() + "," + move.getRecoilFraction() + ","
-							+ move.getLifestealFraction() + "," + move.getEvadeChance() + ","
-							+ move.getInflictedStatus() + "," + move.getStatusChance());
+					writer.write("party.move=" + i + "," + formatMove(move));
+					writer.newLine();
+				}
+				for (Move move : member.getKnownMoves()) {
+					if (member.getMoves().contains(move))
+						continue;
+					writer.write("party.known=" + i + "," + formatMove(move));
 					writer.newLine();
 				}
 			}
@@ -104,6 +107,7 @@ public class SaveManager {
 		int activeIndex = 0;
 		List<String> memberLines = new ArrayList<String>();
 		Map<Integer, List<String>> moveLinesByMember = new HashMap<Integer, List<String>>();
+		Map<Integer, List<String>> knownLinesByMember = new HashMap<Integer, List<String>>();
 		List<String> collectedLines = new ArrayList<String>();
 		List<String> defeatedLines = new ArrayList<String>();
 		List<String> keyLines = new ArrayList<String>();
@@ -127,12 +131,9 @@ public class SaveManager {
 				} else if ("party.member".equals(key)) {
 					memberLines.add(value);
 				} else if ("party.move".equals(key)) {
-					int commaIndex = value.indexOf(',');
-					int memberIndex = Integer.parseInt(value.substring(0, commaIndex));
-					String moveValue = value.substring(commaIndex + 1);
-					if (!moveLinesByMember.containsKey(memberIndex))
-						moveLinesByMember.put(memberIndex, new ArrayList<String>());
-					moveLinesByMember.get(memberIndex).add(moveValue);
+					addByMember(moveLinesByMember, value);
+				} else if ("party.known".equals(key)) {
+					addByMember(knownLinesByMember, value);
 				} else if ("collected".equals(key)) {
 					collectedLines.add(value);
 				} else if ("defeated".equals(key)) {
@@ -156,23 +157,13 @@ public class SaveManager {
 			if (parts.length > 8)
 				combatant.setStatus(StatusEffect.valueOf(parts[8]));
 
-			List<String> moveLines = moveLinesByMember.containsKey(i)
-					? moveLinesByMember.get(i)
-					: Collections.<String>emptyList();
-			List<Move> moves = new ArrayList<Move>();
-			for (String moveLine : moveLines) {
-				String[] moveParts = moveLine.split(",");
-				StatusEffect inflictedStatus = moveParts.length > 6
-						? StatusEffect.valueOf(moveParts[6])
-						: StatusEffect.NONE;
-				double statusChance = moveParts.length > 7 ? Double.parseDouble(moveParts[7]) : 0;
-				moves.add(new Move(moveParts[0], ElementType.valueOf(moveParts[1]),
-						Double.parseDouble(moveParts[2]), Double.parseDouble(moveParts[3]),
-						Double.parseDouble(moveParts[4]), Double.parseDouble(moveParts[5]),
-						inflictedStatus, statusChance));
-			}
+			List<Move> moves = parseMoves(moveLinesByMember.get(i));
 			if (!moves.isEmpty())
 				combatant.setMoves(moves);
+			for (Move move : parseMoves(knownLinesByMember.get(i)))
+				combatant.learnMove(move);
+			// A save from before moves were learned by level still gets the ones it has earned.
+			combatant.learnMovesForLevel();
 
 			members.add(combatant);
 		}
@@ -229,6 +220,43 @@ public class SaveManager {
 		Unit savedPosition = gameManager.get(playerMapId).get(playerX, playerY);
 		if (canStandOn(savedPosition, gameManager.getPlayer()))
 			gameManager.getPlayer().setPos(savedPosition);
+	}
+
+	private static void addByMember(Map<Integer, List<String>> linesByMember, String value) {
+		int commaIndex = value.indexOf(',');
+		int memberIndex = Integer.parseInt(value.substring(0, commaIndex));
+		linesByMember.computeIfAbsent(memberIndex, index -> new ArrayList<String>())
+				.add(value.substring(commaIndex + 1));
+	}
+
+	private static String formatMove(Move move) {
+		return move.getName() + "," + move.getElementType() + ","
+				+ move.getDamageMultiplier() + "," + move.getRecoilFraction() + ","
+				+ move.getLifestealFraction() + "," + move.getEvadeChance() + ","
+				+ move.getInflictedStatus() + "," + move.getStatusChance() + ","
+				+ move.getHealFraction() + "," + move.curesStatus() + ","
+				+ move.getChangedStat() + "," + move.getStatStages();
+	}
+
+	/** Reads moves back; fields missing from an older save fall back to having no such effect. */
+	private static List<Move> parseMoves(List<String> lines) {
+		List<Move> moves = new ArrayList<Move>();
+		if (lines == null)
+			return moves;
+		for (String line : lines) {
+			String[] parts = line.split(",");
+			boolean hasSupportEffects = parts.length > 11;
+			moves.add(new Move(parts[0], ElementType.valueOf(parts[1]),
+					Double.parseDouble(parts[2]), Double.parseDouble(parts[3]),
+					Double.parseDouble(parts[4]), Double.parseDouble(parts[5]),
+					parts.length > 6 ? StatusEffect.valueOf(parts[6]) : StatusEffect.NONE,
+					parts.length > 7 ? Double.parseDouble(parts[7]) : 0,
+					hasSupportEffects ? Double.parseDouble(parts[8]) : 0,
+					hasSupportEffects && Boolean.parseBoolean(parts[9]),
+					hasSupportEffects ? Stat.valueOf(parts[10]) : Stat.ATTACK,
+					hasSupportEffects ? Integer.parseInt(parts[11]) : 0));
+		}
+		return moves;
 	}
 
 	/** False when the map has changed since the save and something else is there now. */
