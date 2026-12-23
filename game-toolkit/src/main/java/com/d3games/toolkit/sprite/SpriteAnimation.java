@@ -1,4 +1,4 @@
-package com.d3games.gameui;
+package com.d3games.toolkit.sprite;
 
 import java.awt.Image;
 import java.awt.image.BufferedImage;

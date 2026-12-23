@@ -1,32 +1,33 @@
 package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.GameMessage;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Party;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.sound.SoundEffect;
-import com.d3games.engine.sound.SoundPlayer;
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class CatchItem implements MenuItem {
 	private static final double MINIMUM_CATCH_CHANCE = 0.1;
 	private static final double MAXIMUM_CATCH_CHANCE = 0.9;
 
 	@Override
-	public void trigger() throws GameMessage {
+	public MenuResult trigger() {
 		Battle battle = GameManager.getInstance().getBattle();
 		if (battle == null || !battle.isActive())
-			throw new GameMessage("There is no active battle.");
+			return MenuResult.message("There is no active battle.");
 		if (!battle.isEscapable())
-			throw new GameMessage("You can't catch another trainer's creature!");
+			return MenuResult.message("You can't catch another trainer's creature!");
 		if (GameManager.getInstance().getInventory().getCount(ItemType.POKEBALL) <= 0)
-			throw new GameMessage("You're out of Pokeballs!");
+			return MenuResult.message("You're out of Pokeballs!");
 
 		Party party = GameManager.getInstance().getParty();
 		if (party.isFull())
-			throw new GameMessage("Your party is full! Make room before catching more creatures.");
+			return MenuResult.message("Your party is full! Make room before catching more creatures.");
 
 		GameManager.getInstance().getInventory().use(ItemType.POKEBALL);
 		Combatant enemy = battle.getEnemy();
@@ -37,7 +38,7 @@ public class CatchItem implements MenuItem {
 			battle.catchEnemy();
 			party.add(new Combatant(enemy));
 			SoundPlayer.play(SoundEffect.CATCH_SUCCESS);
-			throw new GameMessage("Gotcha! " + enemy.getName() + " was caught!");
+			return MenuResult.message("Gotcha! " + enemy.getName() + " was caught!");
 		}
 		SoundPlayer.play(SoundEffect.CATCH_FAIL);
 
@@ -58,6 +59,6 @@ public class CatchItem implements MenuItem {
 					.append(battle.getPlayer().getName()).append(" was sent out!");
 			SoundPlayer.play(SoundEffect.FAINT);
 		}
-		throw new GameMessage(resultMessage.toString());
+		return MenuResult.message(resultMessage.toString());
 	}
 }

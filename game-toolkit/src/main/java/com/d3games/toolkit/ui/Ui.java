@@ -1,4 +1,4 @@
-package com.d3games.gameui;
+package com.d3games.toolkit.ui;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -9,9 +9,6 @@ import java.awt.Graphics2D;
 import java.awt.Stroke;
 import java.util.ArrayList;
 import java.util.List;
-
-import com.d3games.engine.battle.ElementType;
-import com.d3games.engine.battle.StatusEffect;
 
 /** Shared look for every on-screen panel, bar and piece of text: one place to restyle the game. */
 public final class Ui {
@@ -50,6 +47,46 @@ public final class Ui {
 		g.setColor(PANEL_BORDER);
 		g.drawRoundRect(x + 2, y + 2, w - 4, h - 4, ARC - 3, ARC - 3);
 		g.setStroke(previous);
+	}
+
+	/**
+	 * A panel with a title in its header and a divider underneath, plus optional right-aligned
+	 * header text (e.g. the Bones balance). Returns the y where the panel's content should start.
+	 */
+	public static int titledPanel(Graphics2D g, String title, String headerRight, int x, int y, int w, int h) {
+		panel(g, x, y, w, h);
+		Font previous = g.getFont();
+		g.setFont(HEADING);
+		shadowedText(g, title, x + 16, y + 26, ACCENT);
+		if (headerRight != null) {
+			g.setFont(BODY_BOLD);
+			int rightWidth = g.getFontMetrics().stringWidth(headerRight);
+			shadowedText(g, headerRight, x + w - rightWidth - 16, y + 26, TEXT);
+		}
+		g.setColor(new Color(255, 255, 255, 50));
+		g.drawLine(x + 12, y + 38, x + w - 12, y + 38);
+		g.setFont(previous);
+		return y + 46;
+	}
+
+	/**
+	 * A small translucent plate of text laid over the scene, for the map's heads-up display. The
+	 * plate grows leftward from x when rightAligned is set. Returns the plate's width.
+	 */
+	public static int hudPlate(Graphics2D g, String text, int x, int y, Color color, boolean rightAligned) {
+		Font previous = g.getFont();
+		g.setFont(BODY_BOLD);
+		FontMetrics metrics = g.getFontMetrics();
+		int w = metrics.stringWidth(text) + 20;
+		int h = 24;
+		int left = rightAligned ? x - w : x;
+		g.setColor(new Color(10, 12, 24, 175));
+		g.fillRoundRect(left, y, w, h, h, h);
+		g.setColor(new Color(255, 255, 255, 90));
+		g.drawRoundRect(left, y, w, h, h, h);
+		shadowedText(g, text, left + 10, y + (h + metrics.getAscent() - metrics.getDescent()) / 2, color);
+		g.setFont(previous);
+		return w;
 	}
 
 	/** A bordered frame with no fill, for framing the map or battle scene. */
@@ -98,47 +135,21 @@ public final class Ui {
 		return w;
 	}
 
-	public static Color elementColor(ElementType type) {
-		switch (type) {
-		case FIRE:
-			return new Color(222, 92, 52);
-		case WATER:
-			return new Color(56, 128, 226);
-		case ICE:
-			return new Color(86, 186, 206);
-		default:
-			return new Color(126, 128, 140);
-		}
-	}
-
-	public static Color statusColor(StatusEffect status) {
-		switch (status) {
-		case POISON:
-			return new Color(150, 70, 190);
-		case BURN:
-			return new Color(226, 96, 40);
-		case PARALYSIS:
-			return new Color(206, 170, 30);
-		default:
-			return new Color(126, 128, 140);
-		}
-	}
-
-	public static String statusLabel(StatusEffect status) {
-		switch (status) {
-		case POISON:
-			return "PSN";
-		case BURN:
-			return "BRN";
-		case PARALYSIS:
-			return "PAR";
-		default:
-			return "";
-		}
-	}
-
 	public static String capitalize(String enumName) {
 		return enumName.charAt(0) + enumName.substring(1).toLowerCase();
+	}
+
+	/** "dark_forest" or "dark forest" becomes "Dark Forest". */
+	public static String titleCase(String name) {
+		StringBuilder result = new StringBuilder();
+		for (String word : name.trim().split("[\\s_]+")) {
+			if (word.isEmpty())
+				continue;
+			if (result.length() > 0)
+				result.append(' ');
+			result.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+		}
+		return result.toString();
 	}
 
 	/** Text with a one-pixel drop shadow, readable over any background. */

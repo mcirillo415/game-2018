@@ -9,6 +9,7 @@
 	<name>Reactor POM</name>
 
 	<modules>
+		<module>game-toolkit</module>
 		<module>game-engine</module>
 		<module>game-ui</module>
 		<module>pokemon-clone</module>

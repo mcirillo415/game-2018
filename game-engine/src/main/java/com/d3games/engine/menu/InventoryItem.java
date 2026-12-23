@@ -1,16 +1,11 @@
 package com.d3games.engine.menu;
 
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
+
 public class InventoryItem implements MenuItem {
-	private final Menu containingMenu;
-
-	public InventoryItem(Menu containingMenu) {
-		this.containingMenu = containingMenu;
-	}
-
 	@Override
-	public void trigger() throws Menu {
-		InventoryMenu inventoryMenu = new InventoryMenu();
-		inventoryMenu.setParentMenu(containingMenu);
-		throw inventoryMenu;
+	public MenuResult trigger() {
+		return MenuResult.open(new InventoryMenu());
 	}
 }

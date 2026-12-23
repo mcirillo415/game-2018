@@ -1,6 +1,7 @@
 package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
+import com.d3games.toolkit.menu.Menu;
 
 public class MenuCreator {
 	private static MenuCreator menuCreator;
@@ -21,11 +22,11 @@ public class MenuCreator {
 	}
 
 	public void generateMenu() {
-		mainMenu = new Menu();
+		mainMenu = new Menu("MENU");
 		mainMenu.add("Player Stats", new PlayerStatsItem());
-		mainMenu.add("Party", new PartyItem(mainMenu, true));
-		mainMenu.add("Bag", new InventoryItem(mainMenu));
-		Menu items = new Menu();
+		mainMenu.add("Party", new PartyItem(true));
+		mainMenu.add("Bag", new InventoryItem());
+		Menu items = new Menu("MENU");
 		items.add("Pokeball", new UselessItem("What the heck is this?"));
 		items.add("Pokeflute", new UselessItem("Looks like a regular flute to me..."));
 		items.add("Bicycle", new UselessItem("I don't know how to ride a bike..."));
@@ -37,10 +38,10 @@ public class MenuCreator {
 	}
 
 	public void generateBattleMenu() {
-		Menu battleMenu = new Menu();
-		battleMenu.add("Attack", new AttackItem(battleMenu));
-		battleMenu.add("Bag", new InventoryItem(battleMenu));
-		battleMenu.add("Party", new PartyItem(battleMenu));
+		Menu battleMenu = new Menu("BATTLE");
+		battleMenu.add("Attack", new AttackItem());
+		battleMenu.add("Bag", new InventoryItem());
+		battleMenu.add("Party", new PartyItem());
 		battleMenu.add("Run", new EscapeItem());
 		GameManager.getInstance().setBattleMenu(battleMenu);
 	}

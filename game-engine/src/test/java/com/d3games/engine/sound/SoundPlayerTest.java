@@ -4,6 +4,8 @@ import static org.junit.Assert.assertFalse;
 
 import org.junit.Test;
 
+import com.d3games.toolkit.sound.SoundPlayer;
+
 public class SoundPlayerTest {
 
 	@Test

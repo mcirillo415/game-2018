@@ -17,7 +17,7 @@ import com.d3games.engine.item.Wallet;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.MapCoordinate;
 import com.d3games.engine.map.Player;
-import com.d3games.engine.menu.Menu;
+import com.d3games.toolkit.menu.Menu;
 
 public class GameManager {
 	private static final int STARTING_BONES = 20;

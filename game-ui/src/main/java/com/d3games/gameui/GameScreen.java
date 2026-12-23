@@ -27,13 +27,10 @@ import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.Unit;
 import com.d3games.engine.menu.AttackMenu;
-import com.d3games.engine.menu.HealMenu;
-import com.d3games.engine.menu.InventoryMenu;
 import com.d3games.engine.menu.MemberStatsMenu;
-import com.d3games.engine.menu.Menu;
-import com.d3games.engine.menu.PartyMenu;
-import com.d3games.engine.menu.ReviveMenu;
-import com.d3games.engine.menu.ShopMenu;
+import com.d3games.toolkit.input.KeyBindings;
+import com.d3games.toolkit.menu.Menu;
+import com.d3games.toolkit.ui.Ui;
 
 /**
  * Draws the whole game onto a fixed logical canvas (LOGICAL_WIDTH x LOGICAL_HEIGHT), which is then
@@ -49,9 +46,8 @@ public class GameScreen extends JPanel {
 	static final int VIEW_COLS = 9;
 	static final int VIEW_ROWS = 7;
 	private static final int PAD = 15;
-	private static final int HEADER_HEIGHT = 36;
 	private static final int SCENE_X = PAD;
-	private static final int SCENE_Y = HEADER_HEIGHT;
+	private static final int SCENE_Y = PAD;
 	private static final int SCENE_W = VIEW_COLS * TILE;
 	private static final int SCENE_H = VIEW_ROWS * TILE;
 	private static final int BOTTOM_Y = SCENE_Y + SCENE_H + 10;
@@ -72,7 +68,7 @@ public class GameScreen extends JPanel {
 
 	private final GameController controller;
 	private final Timer animationTimer;
-	private final KeyBindings keys = KeyBindings.getInstance();
+	private final KeyBindings<GameAction> keys;
 
 	private GameMode previousMode;
 	private int previousMapId = -1;
@@ -86,6 +82,7 @@ public class GameScreen extends JPanel {
 
 	public GameScreen(boolean skipTitleScreen) {
 		controller = new GameController(this::repaint, skipTitleScreen);
+		keys = controller.getKeyBindings();
 		addKeyListener(controller);
 		setFocusable(true);
 		setBackground(Color.BLACK);
@@ -150,9 +147,9 @@ public class GameScreen extends JPanel {
 		if (gameMode == GameMode.TITLE) {
 			paintTitleScreen(g2d, now);
 		} else {
-			paintHeader(g2d, player.getMap());
 			if (gameMode == GameMode.WORLD_MAP) {
 				paintWorld(g2d, player, now);
+				paintWorldHud(g2d, player.getMap());
 				paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, worldHint());
 			} else if (gameMode == GameMode.MENU) {
 				paintMenuMode(g2d, player, now);
@@ -205,20 +202,29 @@ public class GameScreen extends JPanel {
 
 	// ---------------------------------------------------------------- shared pieces
 
-	private void paintHeader(Graphics2D g2d, GameMap map) {
-		g2d.setFont(Ui.HEADING);
-		String worldName = map.getWorldName();
-		if (worldName != null && worldName.contains("."))
-			worldName = worldName.substring(0, worldName.lastIndexOf('.'));
-		String roomLabel = map.getRoomName() != null ? map.getRoomName() : "Map " + map.getId();
-		String location = worldName != null && !worldName.isEmpty() ? worldName + "  ·  " + roomLabel : roomLabel;
-		Ui.shadowedText(g2d, location, SCENE_X + 2, 24, Ui.TEXT);
+	/** Location and Bones, laid over the top corners of the map view. */
+	private void paintWorldHud(Graphics2D g2d, GameMap map) {
+		Ui.hudPlate(g2d, locationName(map), SCENE_X + 8, SCENE_Y + 8, Ui.TEXT, false);
+		Ui.hudPlate(g2d, bonesLabel(), SCENE_X + SCENE_W - 8, SCENE_Y + 8, Ui.ACCENT, true);
+	}
 
-		g2d.setFont(Ui.BODY_BOLD);
-		String bones = GameManager.getInstance().getWallet().getBalance() + " Bones";
-		int width = g2d.getFontMetrics().stringWidth(bones);
-		Ui.shadowedText(g2d, bones, SCENE_X + SCENE_W - width - 2, 24, Ui.ACCENT);
-		g2d.setFont(Ui.BODY);
+	/** "World · Room", or just one of them when they match or the other is missing. */
+	static String locationName(GameMap map) {
+		String world = map.getWorldName();
+		if (world != null && world.contains("."))
+			world = world.substring(0, world.lastIndexOf('.'));
+		String room = map.getRoomName();
+		boolean hasWorld = world != null && !world.trim().isEmpty();
+		boolean hasRoom = room != null && !room.trim().isEmpty();
+		if (!hasRoom)
+			return hasWorld ? Ui.titleCase(world) : "Map " + map.getId();
+		if (!hasWorld || world.trim().equalsIgnoreCase(room.trim()))
+			return Ui.titleCase(room);
+		return Ui.titleCase(world) + "  ·  " + Ui.titleCase(room);
+	}
+
+	private static String bonesLabel() {
+		return GameManager.getInstance().getWallet().getBalance() + " Bones";
 	}
 
 	private void paintMessageOrHint(Graphics2D g2d, int y, int width, String hint) {
@@ -404,46 +410,20 @@ public class GameScreen extends JPanel {
 		paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, menuHint());
 	}
 
-	private String menuTitle(Menu menu) {
-		if (menu instanceof PartyMenu)
-			return "PARTY";
-		if (menu instanceof InventoryMenu)
-			return "BAG";
-		if (menu instanceof ShopMenu)
-			return "SHOP";
-		if (menu instanceof HealMenu)
-			return "USE POTION ON";
-		if (menu instanceof ReviveMenu)
-			return "USE REVIVE ON";
-		if (menu instanceof AttackMenu)
-			return "MOVES";
-		if (menu == GameManager.getInstance().getBattleMenu())
-			return "BATTLE";
-		return "MENU";
-	}
-
 	private void paintMenuPanel(Graphics2D g2d, Menu menu) {
-		List<String> items = new ArrayList<String>(menu.getDisplayNames());
+		List<String> items = menu.getDisplayNames();
 		int rowHeight = 28;
 		int width = 250;
 		int height = Math.min(SCENE_H - 20, 52 + items.size() * rowHeight + 12);
 		int x = SCENE_X + SCENE_W - width - 12;
 		int y = SCENE_Y + 12;
-		Ui.panel(g2d, x, y, width, height);
-
-		g2d.setFont(Ui.HEADING);
-		Ui.shadowedText(g2d, menuTitle(menu), x + 16, y + 26, Ui.ACCENT);
-		if (menu instanceof ShopMenu) {
-			g2d.setFont(Ui.BODY_BOLD);
-			String bones = GameManager.getInstance().getWallet().getBalance() + " Bones";
-			int bonesWidth = g2d.getFontMetrics().stringWidth(bones);
-			Ui.shadowedText(g2d, bones, x + width - bonesWidth - 16, y + 26, Ui.TEXT);
-		}
-		g2d.setColor(new Color(255, 255, 255, 50));
-		g2d.drawLine(x + 12, y + 38, x + width - 12, y + 38);
+		// The map's Bones plate sits under this panel, so overworld menus carry the balance instead.
+		String headerRight = controller.isReturnToBattle() ? null : bonesLabel();
+		int contentY = Ui.titledPanel(g2d, menu.getTitle(), headerRight, x, y, width, height);
 
 		g2d.setFont(Ui.BODY);
-		Ui.menuList(g2d, items, menu.getSelectedIndex(), x + 10, y + 46, width - 20, height - 56, rowHeight);
+		Ui.menuList(g2d, items, menu.getSelectedIndex(), x + 10, contentY, width - 20, y + height - 10 - contentY,
+				rowHeight);
 	}
 
 	private void paintMemberStats(Graphics2D g2d, MemberStatsMenu statsMenu, Player player) {
@@ -453,12 +433,7 @@ public class GameScreen extends JPanel {
 		int y = SCENE_Y + 12;
 		int w = SCENE_W - 24;
 		int h = SCENE_H - 24;
-		Ui.panel(g2d, x, y, w, h);
-
-		g2d.setFont(Ui.HEADING);
-		Ui.shadowedText(g2d, "STATS", x + 16, y + 26, Ui.ACCENT);
-		g2d.setColor(new Color(255, 255, 255, 50));
-		g2d.drawLine(x + 12, y + 38, x + w - 12, y + 38);
+		Ui.titledPanel(g2d, statsMenu.getTitle(), null, x, y, w, h);
 
 		// Portrait on a lit backdrop.
 		int portraitX = x + 22;
@@ -480,11 +455,11 @@ public class GameScreen extends JPanel {
 			Ui.tag(g2d, "LEAD", x + w - 56, y + 63, new Color(200, 150, 30));
 
 		int tagX = textX;
-		tagX += Ui.tag(g2d, member.getElementType().name(), tagX, y + 84, Ui.elementColor(member.getElementType())) + 6;
+		tagX += Ui.tag(g2d, member.getElementType().name(), tagX, y + 84, BattleStyle.elementColor(member.getElementType())) + 6;
 		if (member.isFainted())
 			Ui.tag(g2d, "FAINTED", tagX, y + 84, new Color(170, 40, 40));
 		else if (member.getStatus() != StatusEffect.NONE)
-			Ui.tag(g2d, member.getStatus().name(), tagX, y + 84, Ui.statusColor(member.getStatus()));
+			Ui.tag(g2d, member.getStatus().name(), tagX, y + 84, BattleStyle.statusColor(member.getStatus()));
 
 		g2d.setFont(Ui.BODY_BOLD);
 		int hpY = y + 108;
@@ -521,7 +496,7 @@ public class GameScreen extends JPanel {
 
 		// The screen's one option, plus how to leave.
 		int optionY = y + h - 34;
-		List<String> option = new ArrayList<String>(statsMenu.getDisplayNames());
+		List<String> option = statsMenu.getDisplayNames();
 		g2d.setFont(Ui.BODY);
 		Ui.menuList(g2d, option, statsMenu.getSelectedIndex(), x + 14, optionY, 150, 28, 28);
 		g2d.setColor(Ui.TEXT_DIM);
@@ -538,7 +513,7 @@ public class GameScreen extends JPanel {
 		String type = move.getElementType().name();
 		g2d.setFont(Ui.SMALL);
 		int tagWidth = g2d.getFontMetrics().stringWidth(type) + 10;
-		Ui.tag(g2d, type, x + w - tagWidth - 8, y + 19, Ui.elementColor(move.getElementType()));
+		Ui.tag(g2d, type, x + w - tagWidth - 8, y + 19, BattleStyle.elementColor(move.getElementType()));
 		g2d.setFont(Ui.BODY);
 	}
 
@@ -607,10 +582,10 @@ public class GameScreen extends JPanel {
 		int levelWidth = g2d.getFontMetrics().stringWidth(level);
 		Ui.shadowedText(g2d, level, x + w - 12 - levelWidth, y + 20, Ui.TEXT);
 		if (combatant.getStatus() != StatusEffect.NONE) {
-			String status = Ui.statusLabel(combatant.getStatus());
+			String status = BattleStyle.statusLabel(combatant.getStatus());
 			g2d.setFont(Ui.SMALL);
 			int statusWidth = g2d.getFontMetrics().stringWidth(status) + 10;
-			Ui.tag(g2d, status, x + w - 18 - levelWidth - statusWidth, y + 19, Ui.statusColor(combatant.getStatus()));
+			Ui.tag(g2d, status, x + w - 18 - levelWidth - statusWidth, y + 19, BattleStyle.statusColor(combatant.getStatus()));
 		}
 
 		g2d.setFont(Ui.SMALL);
@@ -645,7 +620,7 @@ public class GameScreen extends JPanel {
 
 		Ui.panel(g2d, menuX, BOTTOM_Y, BATTLE_MENU_W, BOTTOM_H);
 		g2d.setFont(Ui.BODY);
-		List<String> items = new ArrayList<String>(menu.getDisplayNames());
+		List<String> items = menu.getDisplayNames();
 		Ui.menuList(g2d, items, menu.getSelectedIndex(), menuX + 8, BOTTOM_Y + 8, BATTLE_MENU_W - 16, BOTTOM_H - 16,
 				23);
 	}
@@ -654,7 +629,7 @@ public class GameScreen extends JPanel {
 		g2d.setFont(Ui.HEADING);
 		Ui.shadowedText(g2d, move.getName(), x, y, Color.WHITE);
 		int nameWidth = g2d.getFontMetrics().stringWidth(move.getName());
-		Ui.tag(g2d, move.getElementType().name(), x + nameWidth + 10, y - 1, Ui.elementColor(move.getElementType()));
+		Ui.tag(g2d, move.getElementType().name(), x + nameWidth + 10, y - 1, BattleStyle.elementColor(move.getElementType()));
 
 		g2d.setFont(Ui.BODY);
 		List<String> effects = new ArrayList<String>();

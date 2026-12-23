@@ -9,6 +9,8 @@ import javax.swing.ImageIcon;
 
 import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.Player;
+import com.d3games.toolkit.sprite.SpriteAnimation;
+import com.d3games.toolkit.sprite.SpriteBackground;
 
 public class CharacterImage {
 

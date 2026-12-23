@@ -1,13 +1,14 @@
 package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.GameMessage;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.sound.SoundEffect;
-import com.d3games.engine.sound.SoundPlayer;
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class ReviveTargetItem implements MenuItem {
 	private final Combatant target;
@@ -17,9 +18,9 @@ public class ReviveTargetItem implements MenuItem {
 	}
 
 	@Override
-	public void trigger() throws GameMessage {
+	public MenuResult trigger() {
 		if (!target.isFainted())
-			throw new GameMessage(target.getName() + " hasn't fainted!");
+			return MenuResult.message(target.getName() + " hasn't fainted!");
 
 		GameManager.getInstance().getInventory().use(ItemType.REVIVE);
 		int reviveAmount = (target.getMaximumHealth() + 1) / 2;
@@ -47,6 +48,6 @@ public class ReviveTargetItem implements MenuItem {
 			}
 		}
 
-		throw new GameMessage(resultMessage.toString());
+		return MenuResult.message(resultMessage.toString());
 	}
 }

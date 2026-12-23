@@ -1,11 +1,12 @@
 package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.GameMessage;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.item.Wallet;
 import com.d3games.engine.sound.SoundEffect;
-import com.d3games.engine.sound.SoundPlayer;
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class BuyItemItem implements MenuItem {
 	private final ItemType itemType;
@@ -17,14 +18,14 @@ public class BuyItemItem implements MenuItem {
 	}
 
 	@Override
-	public void trigger() throws GameMessage {
+	public MenuResult trigger() {
 		Wallet wallet = GameManager.getInstance().getWallet();
 		if (wallet.getBalance() < price)
-			throw new GameMessage("You don't have enough Bones for that!");
+			return MenuResult.message("You don't have enough Bones for that!");
 
 		wallet.spend(price);
 		GameManager.getInstance().getInventory().add(itemType, 1);
 		SoundPlayer.play(SoundEffect.PURCHASE);
-		throw new GameMessage("Bought a " + itemType.getDisplayName() + " for " + price + " Bones!");
+		return MenuResult.message("Bought a " + itemType.getDisplayName() + " for " + price + " Bones!");
 	}
 }

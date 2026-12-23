@@ -3,7 +3,7 @@ package com.d3games.engine.map;
 import com.d3games.engine.GameManager;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.sound.SoundEffect;
-import com.d3games.engine.sound.SoundPlayer;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class ItemPickup extends Space {
 	private static final String CURRENCY_KIND = "CURRENCY";

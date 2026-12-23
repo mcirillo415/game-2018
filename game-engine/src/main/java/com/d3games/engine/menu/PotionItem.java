@@ -1,23 +1,16 @@
 package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.GameMessage;
 import com.d3games.engine.item.ItemType;
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
 
 public class PotionItem implements MenuItem {
-	private final Menu containingMenu;
-
-	public PotionItem(Menu containingMenu) {
-		this.containingMenu = containingMenu;
-	}
-
 	@Override
-	public void trigger() throws Menu, GameMessage {
+	public MenuResult trigger() {
 		if (GameManager.getInstance().getInventory().getCount(ItemType.POTION) <= 0)
-			throw new GameMessage("You're out of Potions!");
+			return MenuResult.message("You're out of Potions!");
 
-		HealMenu healMenu = new HealMenu();
-		healMenu.setParentMenu(containingMenu);
-		throw healMenu;
+		return MenuResult.open(new HealMenu());
 	}
 }

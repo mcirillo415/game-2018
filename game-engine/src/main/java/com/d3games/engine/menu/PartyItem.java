@@ -1,23 +1,22 @@
 package com.d3games.engine.menu;
 
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
+
 public class PartyItem implements MenuItem {
-	private final Menu containingMenu;
 	private final boolean viewStats;
 
-	public PartyItem(Menu containingMenu) {
-		this(containingMenu, false);
+	public PartyItem() {
+		this(false);
 	}
 
 	/** @param viewStats true for the main menu, where picking a member shows their stats screen */
-	public PartyItem(Menu containingMenu, boolean viewStats) {
-		this.containingMenu = containingMenu;
+	public PartyItem(boolean viewStats) {
 		this.viewStats = viewStats;
 	}
 
 	@Override
-	public void trigger() throws Menu {
-		PartyMenu partyMenu = new PartyMenu(viewStats);
-		partyMenu.setParentMenu(containingMenu);
-		throw partyMenu;
+	public MenuResult trigger() {
+		return MenuResult.open(new PartyMenu(viewStats));
 	}
 }

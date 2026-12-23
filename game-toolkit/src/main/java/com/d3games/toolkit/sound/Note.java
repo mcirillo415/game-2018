@@ -1,4 +1,4 @@
-package com.d3games.engine.sound;
+package com.d3games.toolkit.sound;
 
 public class Note {
 	private final double frequencyHz;

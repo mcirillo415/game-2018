@@ -1,13 +1,14 @@
 package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.GameMessage;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Party;
 import com.d3games.engine.sound.SoundEffect;
-import com.d3games.engine.sound.SoundPlayer;
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class SwitchToMemberItem implements MenuItem {
 	private final Combatant target;
@@ -17,12 +18,12 @@ public class SwitchToMemberItem implements MenuItem {
 	}
 
 	@Override
-	public void trigger() throws GameMessage {
+	public MenuResult trigger() {
 		Party party = GameManager.getInstance().getParty();
 		if (target.isFainted())
-			throw new GameMessage(target.getName() + " has fainted and can't battle!");
+			return MenuResult.message(target.getName() + " has fainted and can't battle!");
 		if (party.getActive() == target)
-			throw new GameMessage(target.getName() + " is already in battle!");
+			return MenuResult.message(target.getName() + " is already in battle!");
 
 		party.setActive(target);
 
@@ -46,6 +47,6 @@ public class SwitchToMemberItem implements MenuItem {
 			}
 		}
 
-		throw new GameMessage(resultMessage.toString());
+		return MenuResult.message(resultMessage.toString());
 	}
 }

@@ -4,7 +4,8 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 
 ## Architecture Overview
 
-**Three-Module Structure:**
+**Module Structure:**
+- `game-toolkit`: Game-agnostic pieces reusable in other projects (`com.d3games.toolkit`): `menu` (menu core), `input` (key bindings), `sound` (synthesized effects), `sprite` (animations, white-background removal), `ui` (`Ui` panels, bars, text, menu lists); depends on no other module
 - `game-engine`: Core game logic (maps, entities, movement, battles) - no UI dependencies
 - `game-ui`: Swing-based rendering (`GameScreen`) and keyboard input handling (`GameController`)
 - `pokemon-clone-core`: Application entry point that wires game-engine + game-ui
@@ -20,12 +21,12 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 - **Battle System**: `Battle` runs a turn-based exchange between two `Combatant`s (name, HP, attack power, defense); `AttackMenu` offers 4 differentiated moves (`AttackMoveItem`: damage multiplier, recoil, lifesteal, evade chance)
 - **Battle Triggers**: `GameManager.triggerBattle()`/`isBattlePending()`/`clearPendingBattle()` is a generic pending-battle flag set by `WildGrass.approach()` (chance-based) and `NPC.prompt()` (when `initiatesBattle` is true, the default); `GameController` picks it up after any world-map action
 - **Configuration**: `MapCreator` parses world files (see map format below)
-- **Menu System**: `MenuCreator` builds hierarchical menus; `Menu` holds `MenuItem` objects
+- **Menu System**: `MenuCreator` builds hierarchical menus; `Menu`/`MenuItem`/`MenuResult` live in `game-toolkit` (`com.d3games.toolkit.menu`), and the game's own menus and items in `engine.menu`. `MenuItem.trigger()` returns a `MenuResult` (open a menu, show a message, or nothing), which `GameController.handleMenuResult()` acts on
 
 ### game-ui (Rendering & Input)
 - **GameScreen**: Swing `JPanel` that only paints — the world map, menus, battle screen, and game-over screen. Holds no game state itself; reads everything from `GameController` via getters each `paint()` call
 - **GameController**: `KeyAdapter` that owns all game session state (`gameMode`, `activeMenu`, `battle`, `player`, `message`) and processes key presses. Runs an `onChange` callback (`GameScreen::repaint`) after each key press
-- **KeyBindings / GameAction**: `KeyBindings` (singleton) loads `keybindings.properties` from the classpath and resolves a raw key code to a `GameAction` enum value (`MOVE_UP/DOWN/LEFT/RIGHT`, `CONFIRM`, `MENU`, `BATTLE`); `GameController` branches on the resolved action, never on raw `KeyEvent` codes
+- **KeyBindings / GameAction**: `KeyBindings` (in `game-toolkit`; the instance is owned by `GameController`) loads `keybindings.properties` from the classpath and resolves a raw key code to a `GameAction` enum value (`MOVE_UP/DOWN/LEFT/RIGHT`, `CONFIRM`, `MENU`, `BATTLE`); `GameController` branches on the resolved action, never on raw `KeyEvent` codes
 - **Camera System**: Player-fixed viewport shows 5x5 tile area around player (not full map)
 - **Image Resources**: `ImageResources` maps `Unit` subclasses to sprites, and `EnemyType` values to battle sprites (`getBattleEnemyImage(EnemyType)`)
 - **Rendering**: `paintMapPlayerFixed()`, `paintMenu()`, `paintBattleGraphics()`, `paintBattleMenu()`, `paintGameOver()` handle visual output; layout uses fixed pixel constants (not `getHeight()`-relative math) so content can't overlap or clip, and the frame is `pack()`ed around `GameScreen.getPreferredSize()` rather than a hardcoded outer size
@@ -33,7 +34,7 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 ## Critical Patterns
 
 ### Singleton Pattern
-`GameManager`, `MapCreator`, `MenuCreator`, `KeyBindings` all use static getInstance() with lazy initialization. This means:
+`GameManager`, `MapCreator`, `MenuCreator` all use static getInstance() with lazy initialization. This means:
 - State persists across the app lifetime
 - No dependency injection - access via static calls
 - **Thread-unsafe** if ever multi-threaded
@@ -52,7 +53,7 @@ n,<mapId>,<x>,<y>[,<initiatesBattle>] # NPC; trailing bool is optional, defaults
 ```
 
 ### Exception Strategy
-- `InvalidMoveException`: Thrown by `Player.move()` on collision, and by `Menu.up()/down()/back()` at list bounds; `GameController` catches it and just logs (`ex.getError()`), no state change
+- `InvalidMoveException`: Thrown by `Player.move()` on collision; `GameController` catches it and just logs (`ex.getError()`), no state change
 - `InvalidMapSetupException`: Thrown by `GameMap.add()` when position already occupied
 
 ### Testing Conventions
@@ -79,7 +80,7 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 1. **GameGUI Constructor**: Calls `MapCreator.getInstance().generateMap(world)`, `MenuCreator.getInstance().generateMenu()`, `MenuCreator.getInstance().generateBattleMenu()` - these populate the GameManager singleton - then adds a `GameScreen` and `pack()`s the frame
 2. **Input Processing**: `GameScreen` constructs a `GameController` and registers it directly as its `KeyListener`; `GameController.keyPressed(KeyEvent)` resolves the key via `KeyBindings`, updates state, and triggers a repaint - there is no separate `handleInput()`/`InputHandler` indirection
 3. **GameController State**: Owns `gameMode`, `activeMenu`, `battle`, `player`, `message`; `GameScreen.paint()` reads all of it through getters
-4. **Cross-Module References**: pokemon-clone-core → game-ui → game-engine (unidirectional dependency)
+4. **Cross-Module References**: pokemon-clone-core → game-ui → game-engine → game-toolkit (unidirectional dependency)
 
 ## Common Tasks
 
@@ -89,7 +90,7 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 - Add image resource to game-ui resources/ and register it in `ImageResources`
 
 **Adding menu items**:
-- Edit `MenuCreator.generateMenu()` to call `mainMenu.add("Label", new MenuItem())`
+- Edit `MenuCreator.generateMenu()` to call `mainMenu.add("Label", item)`, where `item` is a `MenuItem` (a lambda returning a `MenuResult` works)
 - Menu hierarchy is built recursively (Menu.add can take another Menu)
 
 **Adding a new attack move**:
@@ -115,5 +116,5 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 ## Known Quirks
 
 - No game loop; repainting triggered by keyboard input only (AWT event-driven)
-- Pressing MOVE_LEFT at the root menu (no parent) throws `InvalidMoveException`, which is just logged - it does **not** auto-return to WORLD_MAP
+- Pressing MOVE_LEFT at the root menu (no parent) does nothing (`Menu.back()` returns null) - it does **not** auto-return to WORLD_MAP
 - `TextGame2/` is an earlier iteration; it is now an empty directory with nothing left in it

@@ -4,7 +4,6 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.GameMessage;
 import com.d3games.engine.InvalidMoveException;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
@@ -16,16 +15,19 @@ import com.d3games.engine.map.Player;
 import com.d3games.engine.menu.AttackMenu;
 import com.d3games.engine.menu.HealMenu;
 import com.d3games.engine.menu.InventoryMenu;
-import com.d3games.engine.menu.Menu;
 import com.d3games.engine.menu.PartyMenu;
 import com.d3games.engine.menu.ReviveMenu;
 import com.d3games.engine.menu.ShopMenu;
 import com.d3games.engine.sound.SoundEffect;
-import com.d3games.engine.sound.SoundPlayer;
+import com.d3games.toolkit.input.KeyBindings;
+import com.d3games.toolkit.menu.Menu;
+import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class GameController extends KeyAdapter {
 	private final Runnable onChange;
-	private final KeyBindings keyBindings = KeyBindings.getInstance();
+	private final KeyBindings<GameAction> keyBindings = KeyBindings.load(GameAction.values(),
+			GameController.class.getResource("keybindings.properties"));
 
 	private Menu activeMenu;
 	private Battle battle;
@@ -57,6 +59,10 @@ public class GameController extends KeyAdapter {
 		battle = gameManager.getBattle();
 		activeMenu = gameManager.getActiveMenu();
 		gameMode = skipTitleScreen ? GameMode.WORLD_MAP : GameMode.TITLE;
+	}
+
+	public KeyBindings<GameAction> getKeyBindings() {
+		return keyBindings;
 	}
 
 	public Menu getActiveMenu() {
@@ -140,11 +146,8 @@ public class GameController extends KeyAdapter {
 			}
 			else if (gameMode == GameMode.MENU || gameMode == GameMode.BATTLE) {
 				if (action == GameAction.MENU) {
-					if (returnToBattle) {
-						setActiveMenu(GameManager.getInstance().getBattleMenu());
-						gameMode = GameMode.BATTLE;
-						returnToBattle = false;
-					}
+					if (inBattleSubmenu())
+						backToBattleMenu();
 					else {
 						setActiveMenu(GameManager.getInstance().getMainMenu());
 						gameMode = GameMode.WORLD_MAP;
@@ -155,25 +158,25 @@ public class GameController extends KeyAdapter {
 					gameMode = GameMode.BATTLE;
 				}
 				else if (action == GameAction.MOVE_UP) {
-					activeMenu.up();
-					SoundPlayer.play(SoundEffect.MENU_MOVE);
+					if (activeMenu.up())
+						SoundPlayer.play(SoundEffect.MENU_MOVE);
 				}
 				else if (action == GameAction.MOVE_DOWN) {
-					activeMenu.down();
-					SoundPlayer.play(SoundEffect.MENU_MOVE);
+					if (activeMenu.down())
+						SoundPlayer.play(SoundEffect.MENU_MOVE);
 				}
 				else if (action == GameAction.MOVE_RIGHT)
-					activeMenu.accessSelected();
+					handleMenuResult(activeMenu.accessSelected());
 				else if (action == GameAction.CONFIRM)
-					activeMenu.triggerSelected();
+					handleMenuResult(activeMenu.triggerSelected());
 				else if (action == GameAction.MOVE_LEFT) {
-					if (returnToBattle) {
-						setActiveMenu(GameManager.getInstance().getBattleMenu());
-						gameMode = GameMode.BATTLE;
-						returnToBattle = false;
+					if (inBattleSubmenu())
+						backToBattleMenu();
+					else {
+						Menu previous = activeMenu.back();
+						if (previous != null)
+							setActiveMenu(previous);
 					}
-					else
-						setActiveMenu(activeMenu.back());
 				}
 			}
 			else if (gameMode == GameMode.GAME_OVER) {
@@ -193,33 +196,6 @@ public class GameController extends KeyAdapter {
 			System.out.println(ex.getError());
 			if (!"Invalid Move".equals(ex.getError()))
 				message = ex.getError();
-		} catch (Menu newMenu) {
-			setActiveMenu(newMenu);
-			SoundPlayer.play(SoundEffect.MENU_SELECT);
-			if (newMenu instanceof InventoryMenu) {
-				if (gameMode == GameMode.BATTLE) {
-					gameMode = GameMode.MENU;
-					returnToBattle = true;
-				}
-			} else if (newMenu instanceof AttackMenu) {
-				returnToBattle = true;
-			} else if (newMenu instanceof PartyMenu) {
-				if (gameMode == GameMode.BATTLE) {
-					gameMode = GameMode.MENU;
-					returnToBattle = true;
-				}
-			}
-		} catch (GameMessage gameMessage) {
-			message = gameMessage.getMessage();
-			boolean menuTiedToBattleAction = activeMenu instanceof InventoryMenu || activeMenu instanceof HealMenu
-					|| activeMenu instanceof ReviveMenu || activeMenu instanceof AttackMenu
-					|| activeMenu instanceof PartyMenu;
-			if (returnToBattle && menuTiedToBattleAction && battle != null && battle.isActive()) {
-				setActiveMenu(GameManager.getInstance().getBattleMenu());
-				gameMode = GameMode.BATTLE;
-				returnToBattle = false;
-			}
-			returnToWorldIfBattleEnded();
 		}
 
 		if (trackingBattleHp && battle != null) {
@@ -229,6 +205,42 @@ public class GameController extends KeyAdapter {
 				playerHitAtMillis = now;
 		}
 		onChange.run();
+	}
+
+	/** Shows whatever choosing a menu item led to: the menu it opened, or its message. */
+	private void handleMenuResult(MenuResult result) {
+		if (result.getMenu() != null)
+			openMenu(result.getMenu());
+		else if (result.getMessage() != null)
+			showMenuMessage(result.getMessage());
+	}
+
+	private void openMenu(Menu newMenu) {
+		setActiveMenu(newMenu);
+		SoundPlayer.play(SoundEffect.MENU_SELECT);
+		if (newMenu instanceof InventoryMenu) {
+			if (gameMode == GameMode.BATTLE) {
+				gameMode = GameMode.MENU;
+				returnToBattle = true;
+			}
+		} else if (newMenu instanceof AttackMenu) {
+			returnToBattle = true;
+		} else if (newMenu instanceof PartyMenu) {
+			if (gameMode == GameMode.BATTLE) {
+				gameMode = GameMode.MENU;
+				returnToBattle = true;
+			}
+		}
+	}
+
+	private void showMenuMessage(String menuMessage) {
+		message = menuMessage;
+		boolean menuTiedToBattleAction = activeMenu instanceof InventoryMenu || activeMenu instanceof HealMenu
+				|| activeMenu instanceof ReviveMenu || activeMenu instanceof AttackMenu
+				|| activeMenu instanceof PartyMenu;
+		if (menuTiedToBattleAction && inBattleSubmenu())
+			backToBattleMenu();
+		returnToWorldIfBattleEnded();
 	}
 
 	@Override
@@ -336,6 +348,7 @@ public class GameController extends KeyAdapter {
 	}
 
 	private void startBattle(boolean escapable, MapCoordinate sourceNpc) {
+		returnToBattle = false;
 		queuedDirection = null;
 		slideDirection = null;
 		TrainerType trainerType = sourceNpc != null ? TrainerType.forRoomId(sourceNpc.mapId) : null;
@@ -358,9 +371,23 @@ public class GameController extends KeyAdapter {
 		gameMode = GameMode.BATTLE;
 	}
 
+	/** True while a menu opened from the battle menu (moves, bag, party) is showing mid-battle. */
+	private boolean inBattleSubmenu() {
+		return returnToBattle && battle != null && battle.isActive();
+	}
+
+	private void backToBattleMenu() {
+		setActiveMenu(GameManager.getInstance().getBattleMenu());
+		gameMode = GameMode.BATTLE;
+		returnToBattle = false;
+	}
+
 	private void returnToWorldIfBattleEnded() {
 		if (battle == null || battle.isActive())
 			return;
+		// The battle can end from inside one of its submenus (a winning attack, say). Drop the
+		// way back to it, or Left in a later overworld menu would reopen the finished battle.
+		returnToBattle = false;
 		MapCoordinate sourceNpc = battle.getSourceNpc();
 		if (battle.getState() == BattleState.PLAYER_LOST) {
 			message = battle.getPlayer().getName() + " was defeated by " + battle.getEnemy().getName() + "!";

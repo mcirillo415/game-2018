@@ -1,7 +1,6 @@
 package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.GameMessage;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
@@ -9,7 +8,9 @@ import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.StatusEffect;
 import com.d3games.engine.battle.TypeChart;
 import com.d3games.engine.sound.SoundEffect;
-import com.d3games.engine.sound.SoundPlayer;
+import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class AttackMoveItem implements MenuItem {
 	private final Move move;
@@ -19,10 +20,10 @@ public class AttackMoveItem implements MenuItem {
 	}
 
 	@Override
-	public void trigger() throws GameMessage {
+	public MenuResult trigger() {
 		Battle battle = GameManager.getInstance().getBattle();
 		if (battle == null || !battle.isActive())
-			throw new GameMessage("There is no active battle.");
+			return MenuResult.message("There is no active battle.");
 
 		Combatant player = battle.getPlayer();
 		Combatant enemy = battle.getEnemy();
@@ -119,6 +120,6 @@ public class AttackMoveItem implements MenuItem {
 					.append(battle.getPlayer().getName()).append(" was sent out!");
 			SoundPlayer.play(SoundEffect.FAINT);
 		}
-		throw new GameMessage(resultMessage.toString());
+		return MenuResult.message(resultMessage.toString());
 	}
 }

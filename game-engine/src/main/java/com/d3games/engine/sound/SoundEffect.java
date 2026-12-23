@@ -3,7 +3,10 @@ package com.d3games.engine.sound;
 import java.util.Arrays;
 import java.util.List;
 
-public enum SoundEffect {
+import com.d3games.toolkit.sound.Note;
+import com.d3games.toolkit.sound.Sound;
+
+public enum SoundEffect implements Sound {
 	MENU_MOVE(new Note(220, 30)),
 	MENU_SELECT(new Note(440, 30), new Note(660, 40)),
 	ATTACK_HIT(new Note(150, 70)),
@@ -23,6 +26,7 @@ public enum SoundEffect {
 		this.notes = Arrays.asList(notes);
 	}
 
+	@Override
 	public List<Note> getNotes() {
 		return notes;
 	}

@@ -1,16 +1,15 @@
 package com.d3games.engine.menu;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Party;
+import com.d3games.toolkit.menu.Menu;
+import com.d3games.toolkit.menu.MenuItem;
 
 public class PartyMenu extends Menu {
-	private static final long serialVersionUID = 1L;
-
 	private final List<Combatant> members;
 
 	public PartyMenu() {
@@ -22,6 +21,7 @@ public class PartyMenu extends Menu {
 	 *                  false to switch the selected member in straight away (battle)
 	 */
 	public PartyMenu(boolean viewStats) {
+		super("PARTY");
 		Party party = GameManager.getInstance().getParty();
 		members = new ArrayList<Combatant>(party.getMembers());
 		for (Combatant member : members) {
@@ -35,20 +35,17 @@ public class PartyMenu extends Menu {
 	 * current after the lead is changed from a member's stats screen.
 	 */
 	@Override
-	public Collection<String> getDisplayNames() {
+	public List<String> getDisplayNames() {
 		Combatant active = GameManager.getInstance().getParty().getActive();
 		List<String> labels = new ArrayList<String>();
-		for (Combatant member : members) {
-			StringBuilder label = new StringBuilder();
-			if (member == active)
-				label.append("*");
-			label.append(member.getName()).append(" Lv").append(member.getLevel()).append(" ");
-			if (member.isFainted())
-				label.append("OUT");
-			else
-				label.append(member.getHealth()).append("/").append(member.getMaximumHealth());
-			labels.add(label.toString());
-		}
+		for (Combatant member : members)
+			labels.add((member == active ? "*" : "") + labelFor(member));
 		return labels;
+	}
+
+	/** "Name Lv3 10/20", or OUT in place of the HP once fainted. */
+	static String labelFor(Combatant member) {
+		String health = member.isFainted() ? "OUT" : member.getHealth() + "/" + member.getMaximumHealth();
+		return member.getName() + " Lv" + member.getLevel() + " " + health;
 	}
 }

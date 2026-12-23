@@ -5,13 +5,13 @@ import java.util.Collections;
 import java.util.List;
 
 import com.d3games.engine.battle.Move;
+import com.d3games.toolkit.menu.Menu;
 
 public class AttackMenu extends Menu {
-	private static final long serialVersionUID = 1L;
-
 	private final List<Move> moves;
 
 	public AttackMenu(List<Move> moves) {
+		super("MOVES");
 		this.moves = new ArrayList<Move>(moves);
 		for (Move move : moves)
 			add(move.getName(), new AttackMoveItem(move));

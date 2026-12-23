@@ -1,4 +1,4 @@
-package com.d3games.gameui;
+package com.d3games.toolkit.sprite;
 
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -14,13 +14,13 @@ import javax.swing.ImageIcon;
  * image's edges through near-white pixels, so white details inside the sprite (eyes, highlights)
  * are left alone.
  */
-final class SpriteBackground {
+public final class SpriteBackground {
 	private static final int NEAR_WHITE = 205;
 
 	private SpriteBackground() {
 	}
 
-	static Image clearWhiteBackground(Image source) {
+	public static Image clearWhiteBackground(Image source) {
 		Image loaded = new ImageIcon(source).getImage();
 		int w = loaded.getWidth(null);
 		int h = loaded.getHeight(null);

@@ -17,6 +17,9 @@ import com.d3games.engine.map.ShopNPC;
 import com.d3games.engine.map.Space;
 import com.d3games.engine.map.Unit;
 import com.d3games.engine.map.WildGrass;
+import com.d3games.toolkit.sprite.SimpleImage;
+import com.d3games.toolkit.sprite.SpriteAnimation;
+import com.d3games.toolkit.sprite.SpriteBackground;
 
 public class ImageResources {
 
