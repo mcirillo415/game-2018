@@ -18,7 +18,14 @@ import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Moves;
 import com.d3games.engine.battle.Party;
+import com.d3games.engine.map.Direction;
+import com.d3games.engine.map.GameMap;
+import com.d3games.engine.map.HazardTile;
+import com.d3games.engine.map.Ledge;
 import com.d3games.engine.map.MapCreator;
+import com.d3games.engine.map.Space;
+import com.d3games.engine.map.Teleporter;
+import com.d3games.engine.map.Unit;
 import com.d3games.engine.menu.MenuCreator;
 import com.d3games.engine.menu.ShopMenu;
 
@@ -43,6 +50,41 @@ public class GameControllerTest {
 	private void press(int... keys) {
 		for (int key : keys)
 			controller.keyPressed(new KeyEvent(new JLabel(), KeyEvent.KEY_PRESSED, 0, 0, key, ' '));
+	}
+
+	/** Puts the player on an open row of ground, facing the given tile. */
+	private void standBefore(Unit tile) {
+		GameMap room = new GameMap(game.getAll().size(), 6, 1);
+		game.add(room);
+		for (int x = 0; x < 6; x++)
+			room.add(x == 1 ? tile : new Space(), x, 0);
+		game.getPlayer().setPos(room.get(0, 0));
+	}
+
+	@Test
+	public void ledgeHopSlidesTwoTiles() {
+		standBefore(new Ledge(Direction.RIGHT));
+		press(KeyEvent.VK_RIGHT);
+		assertEquals(2, game.getPlayer().getXPos());
+		assertEquals(2, controller.getSlideDistance());
+	}
+
+	@Test
+	public void teleportCutsInsteadOfSliding() {
+		standBefore(new Teleporter(game.getAll().size(), 4, 0));
+		press(KeyEvent.VK_RIGHT);
+		assertEquals(4, game.getPlayer().getXPos());
+		assertFalse(controller.isSliding(System.currentTimeMillis()));
+		assertTrue(controller.getTeleportedAtMillis() > 0);
+	}
+
+	@Test
+	public void hazardShowsAMessageAndFlashes() {
+		standBefore(new HazardTile(2));
+		press(KeyEvent.VK_RIGHT);
+		controller.tick(System.currentTimeMillis());
+		assertTrue(controller.getPartyHurtAtMillis() > 0);
+		assertTrue(controller.getMessage(), controller.getMessage().startsWith("Ouch!"));
 	}
 
 	private static Combatant almost(String name, int level) {

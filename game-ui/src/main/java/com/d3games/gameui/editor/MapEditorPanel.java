@@ -114,15 +114,23 @@ public class MapEditorPanel extends JPanel {
 	private void applyGroundTool(EditorCell cell, GroundType type) {
 		GroundType previous = cell.getGroundType();
 		String previousStyle = cell.getStyle();
+		String previousHiddenItem = cell.getHiddenItem();
 		cell.setGroundType(type);
 		boolean confirmed = true;
 		if (type == GroundType.DOOR)
 			confirmed = EditorDialogs.configureDoor(this, world, activeRoom, cell);
 		else if (type == GroundType.ITEM_PICKUP)
 			confirmed = EditorDialogs.configureItemPickup(this, cell);
+		else if (type == GroundType.TELEPORTER)
+			confirmed = EditorDialogs.configureTeleporter(this, world, cell);
+		else if (type == GroundType.LEDGE)
+			confirmed = EditorDialogs.configureLedge(this, cell);
+		else if (type == GroundType.HAZARD)
+			confirmed = EditorDialogs.configureHazard(this, cell);
 		if (!confirmed) {
 			cell.setGroundType(previous);
 			cell.setStyle(previousStyle);
+			cell.setHiddenItem(previousHiddenItem);
 		}
 	}
 

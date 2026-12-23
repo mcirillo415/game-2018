@@ -123,6 +123,15 @@ public class MapCreator {
 				}
 			}
 			gameManager.get(mapRef).add(door, x, y);
+		} else if (type == 'x') {
+			gameManager.get(mapRef).add(new Teleporter(resolveMapRef(values[valueOffset], roomNameToId),
+					Integer.parseInt(values[valueOffset + 1]), Integer.parseInt(values[valueOffset + 2])), x, y);
+		} else if (type == 'l') {
+			gameManager.get(mapRef).add(new Ledge(Direction.valueOf(values[valueOffset])), x, y);
+		} else if (type == 'z') {
+			gameManager.get(mapRef).add(new HazardTile(Integer.parseInt(values[valueOffset])), x, y);
+		} else if (type == 'b') {
+			new Boulder(gameManager.get(mapRef).get(x, y));
 		} else if (type == 'p') {
 			gameManager.setPlayer(new Player(gameManager.get(mapRef).get(x, y)));
 		} else if (type == 'n') {

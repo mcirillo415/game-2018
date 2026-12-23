@@ -84,6 +84,19 @@ public class Party {
 		return null;
 	}
 
+	/** Hurts everyone still standing, leaving them at least 1 HP. False if nobody had any to lose. */
+	public boolean hurtAll(int damage) {
+		boolean hurt = false;
+		for (Combatant member : members) {
+			int taken = Math.min(damage, member.getHealth() - 1);
+			if (taken > 0) {
+				member.takeDamage(taken);
+				hurt = true;
+			}
+		}
+		return hurt;
+	}
+
 	/** Restores everyone to full health and cures poison, burn and paralysis. */
 	public void healAll() {
 		for (Combatant member : members) {

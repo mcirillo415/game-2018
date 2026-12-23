@@ -16,6 +16,7 @@ import com.d3games.engine.editor.EditorCell;
 import com.d3games.engine.editor.EditorCell.LockType;
 import com.d3games.engine.editor.EditorRoom;
 import com.d3games.engine.editor.EditorWorld;
+import com.d3games.engine.map.Direction;
 
 /** Small modal dialogs that fill in the extra fields a palette tool needs at the moment a cell is placed. */
 public class EditorDialogs {
@@ -110,6 +111,63 @@ public class EditorDialogs {
 		} catch (NumberFormatException e) {
 			return null;
 		}
+	}
+
+	public static boolean configureTeleporter(Component parent, EditorWorld world, EditorCell cell) {
+		JComboBox<String> targetCombo = new JComboBox<>();
+		for (EditorRoom room : world.getRooms())
+			targetCombo.addItem(room.getName());
+		if (cell.getTargetRoom() != null)
+			targetCombo.setSelectedItem(cell.getTargetRoom());
+		JTextField xField = new JTextField(String.valueOf(cell.getTargetX()));
+		JTextField yField = new JTextField(String.valueOf(cell.getTargetY()));
+
+		JPanel panel = new JPanel(new GridLayout(0, 2, 4, 4));
+		panel.add(new JLabel("Target room:"));
+		panel.add(targetCombo);
+		panel.add(new JLabel("Target X:"));
+		panel.add(xField);
+		panel.add(new JLabel("Target Y:"));
+		panel.add(yField);
+
+		int result = JOptionPane.showConfirmDialog(parent, panel, "Configure Teleporter", JOptionPane.OK_CANCEL_OPTION);
+		if (result != JOptionPane.OK_OPTION || targetCombo.getSelectedItem() == null)
+			return false;
+		try {
+			int x = Integer.parseInt(xField.getText().trim());
+			int y = Integer.parseInt(yField.getText().trim());
+			cell.setTargetRoom((String) targetCombo.getSelectedItem());
+			cell.setTargetX(x);
+			cell.setTargetY(y);
+			return true;
+		} catch (NumberFormatException e) {
+			JOptionPane.showMessageDialog(parent, "X/Y fields must be numbers.", "Invalid teleporter",
+					JOptionPane.ERROR_MESSAGE);
+			return false;
+		}
+	}
+
+	public static boolean configureLedge(Component parent, EditorCell cell) {
+		Direction chosen = (Direction) JOptionPane.showInputDialog(parent, "Can be hopped over going:",
+				"Configure Ledge", JOptionPane.PLAIN_MESSAGE, null, Direction.values(), cell.getLedgeDirection());
+		if (chosen == null)
+			return false;
+		cell.setLedgeDirection(chosen);
+		return true;
+	}
+
+	public static boolean configureHazard(Component parent, EditorCell cell) {
+		String text = JOptionPane.showInputDialog(parent, "HP each party member loses per step:",
+				cell.getHazardDamage());
+		if (text == null)
+			return false;
+		if (!text.trim().matches("[1-9][0-9]{0,3}")) {
+			JOptionPane.showMessageDialog(parent, "Damage must be a number, 1 or more.", "Invalid damage tile",
+					JOptionPane.ERROR_MESSAGE);
+			return false;
+		}
+		cell.setHazardDamage(Integer.parseInt(text.trim()));
+		return true;
 	}
 
 	public static boolean configureItemPickup(Component parent, EditorCell cell) {

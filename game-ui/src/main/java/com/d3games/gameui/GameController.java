@@ -14,10 +14,14 @@ import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Evolution;
 import com.d3games.engine.battle.Growth;
 import com.d3games.engine.battle.SmartMoveSelector;
+import com.d3games.engine.map.Boulder;
 import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
+import com.d3games.engine.map.HazardTile;
 import com.d3games.engine.map.MapCoordinate;
 import com.d3games.engine.map.Player;
+import com.d3games.engine.map.Teleporter;
+import com.d3games.engine.map.Unit;
 import com.d3games.engine.menu.AttackMenu;
 import com.d3games.engine.menu.HealMenu;
 import com.d3games.engine.menu.InventoryMenu;
@@ -60,6 +64,11 @@ public class GameController extends KeyAdapter {
 	static final int SLIDE_MILLIS = 170;
 	private Direction slideDirection;
 	private long slideStartMillis;
+	/** How many tiles the slide covers: 1 for a step, 2 for hopping over a ledge. */
+	private int slideDistance = 1;
+	private boolean pushingBoulder;
+	private long teleportedAtMillis;
+	private long partyHurtAtMillis;
 	private Direction queuedDirection;
 	private Direction heldDirection;
 	private Direction blockedDirection;
@@ -310,7 +319,7 @@ public class GameController extends KeyAdapter {
 	}
 
 	public boolean isSliding(long now) {
-		return slideDirection != null && now - slideStartMillis < SLIDE_MILLIS;
+		return slideDirection != null && now - slideStartMillis < SLIDE_MILLIS * slideDistance;
 	}
 
 	public Direction getSlideDirection() {
@@ -321,7 +330,24 @@ public class GameController extends KeyAdapter {
 	public double getSlideRemaining(long now) {
 		if (!isSliding(now))
 			return 0;
-		return 1 - (now - slideStartMillis) / (double) SLIDE_MILLIS;
+		return 1 - (now - slideStartMillis) / (double) (SLIDE_MILLIS * slideDistance);
+	}
+
+	public int getSlideDistance() {
+		return slideDistance;
+	}
+
+	/** True while the current slide is rolling a boulder along in front of the player. */
+	public boolean isPushingBoulder(long now) {
+		return pushingBoulder && isSliding(now);
+	}
+
+	public long getTeleportedAtMillis() {
+		return teleportedAtMillis;
+	}
+
+	public long getPartyHurtAtMillis() {
+		return partyHurtAtMillis;
 	}
 
 	private static Direction toDirection(GameAction action) {
@@ -336,12 +362,16 @@ public class GameController extends KeyAdapter {
 		return null;
 	}
 
-	/** Takes one step. A step within the same room slides; a door to another room cuts instead. */
+	/** Takes one step. A step within the same room slides; a door or teleporter cuts instead. */
 	private void attemptMove(Direction direction, long now) {
 		GameMap mapBefore = player.getMap();
 		int xBefore = player.getXPos();
 		int yBefore = player.getYPos();
+		Unit ahead;
+		boolean boulderAhead;
 		try {
+			ahead = mapBefore.get(xBefore, yBefore).getAdjacent(direction);
+			boulderAhead = ahead.getCharacter() instanceof Boulder;
 			player.move(direction);
 		} catch (InvalidMoveException ex) {
 			blockedDirection = direction;
@@ -353,9 +383,16 @@ public class GameController extends KeyAdapter {
 		if (!moved)
 			return;
 		lastMoveAtMillis = now;
-		if (player.getMap() == mapBefore) {
+		boolean teleported = ahead instanceof Teleporter;
+		if (teleported)
+			teleportedAtMillis = now;
+		if (player.getMap().get(player.getXPos(), player.getYPos()) instanceof HazardTile)
+			partyHurtAtMillis = now;
+		pushingBoulder = boulderAhead;
+		if (player.getMap() == mapBefore && !teleported) {
 			slideDirection = direction;
 			slideStartMillis = now;
+			slideDistance = Math.abs(player.getXPos() - xBefore) + Math.abs(player.getYPos() - yBefore);
 		} else {
 			slideDirection = null;
 		}

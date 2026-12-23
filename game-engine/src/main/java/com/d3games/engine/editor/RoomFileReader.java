@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import com.d3games.engine.map.Direction;
+
 public class RoomFileReader {
 
 	public EditorWorld loadWorld(File manifestFile) throws IOException {
@@ -106,6 +108,19 @@ public class RoomFileReader {
 					cell.setLockNpcY(Integer.parseInt(values[lockOffset + 3]));
 				}
 			}
+		} else if (type == 'x') {
+			cell.setGroundType(EditorCell.GroundType.TELEPORTER);
+			cell.setTargetRoom(values[valueOffset]);
+			cell.setTargetX(Integer.parseInt(values[valueOffset + 1]));
+			cell.setTargetY(Integer.parseInt(values[valueOffset + 2]));
+		} else if (type == 'l') {
+			cell.setGroundType(EditorCell.GroundType.LEDGE);
+			cell.setLedgeDirection(Direction.valueOf(values[valueOffset]));
+		} else if (type == 'z') {
+			cell.setGroundType(EditorCell.GroundType.HAZARD);
+			cell.setHazardDamage(Integer.parseInt(values[valueOffset]));
+		} else if (type == 'b') {
+			cell.setCharacterType(EditorCell.CharacterType.BOULDER);
 		} else if (type == 'p') {
 			cell.setCharacterType(EditorCell.CharacterType.PLAYER_START);
 		} else if (type == 'n') {

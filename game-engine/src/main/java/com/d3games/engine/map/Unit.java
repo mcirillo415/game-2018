@@ -90,6 +90,13 @@ public abstract class Unit {
 		return this;
 	}
 
+	/** Walking onto this tile in a direction, first pushing along any boulder standing on it. */
+	public Unit approach(Direction heading) {
+		if (character instanceof Boulder)
+			((Boulder) character).push(heading);
+		return approach();
+	}
+
 	public void leave() {
 		character = null;
 	}

@@ -51,6 +51,10 @@ w,<mapId>,<x>,<y>[,<chance>]          # Add WildGrass; battle chance per step, 1
 t,<mapId>,<x>,<y>,<style>             # Style the tile already placed there: names a PNG in game-ui's tiles/ folder
                                       # ("gate" doors draw themselves open or locked)
 d,<mapId>,<x>,<y>,<targetMapId>,<targetX>,<targetY>   # Door to another map
+x,<mapId>,<x>,<y>,<targetMapId>,<targetX>,<targetY>   # Teleporter pad; point two at each other for a two-way link
+l,<mapId>,<x>,<y>,<direction>         # Ledge, hopped over only when moving UP/DOWN/LEFT/RIGHT; lands one tile beyond
+z,<mapId>,<x>,<y>,<damage>            # Damage tile: HP each member loses per step (never below 1). Styles: thorns, hot_coals
+b,<mapId>,<x>,<y>                     # Boulder on the tile already placed there; rolls only onto plain Space, never beside a door
 p,<mapId>,<x>,<y>                     # Player starting position
 f,<mapId>,<x>,<y>,<kind>,<amount>     # Hide an item on the tile already placed there, found by interacting with it
 q,<mapId>,<x>,<y>,<wanted>,<amount>,<rewardKind>,<rewardAmount>,<text>
@@ -123,6 +127,10 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 
 **Opening a menu from the world map**:
 - Call `GameManager.triggerMenu(menu)` from a character's `prompt()` or a `WorldObject` action (see the shop and the storage box)
+
+**Tiles that react to movement**:
+- `Player.move()` calls `Unit.approach(direction)`, which returns the tile to end up on or throws `InvalidMoveException`. Override `approach()`, or `approach(Direction)` when the direction matters (see `Ledge`)
+- A `Boulder` is a character, not a tile. Boulders go home when the player enters the room, and their positions are saved
 
 **Fixing movement bugs**:
 - Check `Player.move()` logic and `Unit.getMap()` state

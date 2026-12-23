@@ -47,6 +47,12 @@ public class ImageResources {
 					new SimpleImage(getURL(enemyType.getImagePath())).getImage())));
 	}
 	
+	private static final Image BOULDER = new SimpleImage(getURL("characters/boulder.png")).getImage();
+
+	public static Image getBoulderImage() {
+		return BOULDER;
+	}
+
 	private static URL getURL(String imagePath) {
 		return ImageResources.class.getResource(imagePath);
 	}

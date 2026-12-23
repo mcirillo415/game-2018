@@ -28,6 +28,7 @@ import com.d3games.engine.battle.Growth;
 import com.d3games.engine.battle.Learnset;
 import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.StatusEffect;
+import com.d3games.engine.map.Boulder;
 import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.Player;
@@ -71,6 +72,8 @@ public class GameScreen extends JPanel {
 	private static final int IDLE_BOB_AMPLITUDE_PX = 2;
 	private static final int ATTACK_LUNGE_WINDOW_MS = 300;
 	private static final int ATTACK_LUNGE_PX = 18;
+	private static final int LEDGE_HOP_PX = 20;
+	private static final int HURT_FLASH_MS = 300;
 
 	private final GameController controller;
 	private final Timer animationTimer;
@@ -78,6 +81,7 @@ public class GameScreen extends JPanel {
 
 	private GameMode previousMode;
 	private int previousMapId = -1;
+	private long previousTeleportMillis;
 	private long transitionStartMillis;
 	private int transitionDurationMillis;
 	private Color transitionColor = Color.BLACK;
@@ -183,7 +187,10 @@ public class GameScreen extends JPanel {
 				startTransition(now, Color.BLACK, 400);
 			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.WORLD_MAP && mapId != previousMapId)
 				startTransition(now, Color.BLACK, 350);
+			if (controller.getTeleportedAtMillis() != previousTeleportMillis)
+				startTransition(now, new Color(190, 170, 255), 500);
 		}
+		previousTeleportMillis = controller.getTeleportedAtMillis();
 		previousMode = mode;
 		previousMapId = mapId;
 	}
@@ -349,7 +356,7 @@ public class GameScreen extends JPanel {
 		double remaining = controller.getSlideRemaining(now);
 		Direction slide = controller.getSlideDirection();
 		if (remaining > 0 && slide != null) {
-			int shift = (int) Math.round(remaining * TILE);
+			int shift = (int) Math.round(remaining * TILE * controller.getSlideDistance());
 			if (slide == Direction.LEFT)
 				offsetX = -shift;
 			else if (slide == Direction.RIGHT)
@@ -360,11 +367,13 @@ public class GameScreen extends JPanel {
 				offsetY = shift;
 		}
 
+		List<int[]> boulders = new ArrayList<int[]>();
 		int centerCol = VIEW_COLS / 2;
 		int centerRow = VIEW_ROWS / 2;
-		// One extra ring of tiles, so the edge being slid into view is never blank.
-		for (int i = -centerCol - 1; i <= centerCol + 1; i++) {
-			for (int j = -centerRow - 1; j <= centerRow + 1; j++) {
+		// Extra tiles all round, so the edge being slid into view is never blank.
+		int extra = controller.getSlideDistance();
+		for (int i = -centerCol - extra; i <= centerCol + extra; i++) {
+			for (int j = -centerRow - extra; j <= centerRow + extra; j++) {
 				int x = SCENE_X + (i + centerCol) * TILE + offsetX;
 				int y = SCENE_Y + (j + centerRow) * TILE + offsetY;
 				TileArt.paint(g2d, map, player.getXPos() + i, player.getYPos() + j, x, y, TILE, now);
@@ -374,7 +383,13 @@ public class GameScreen extends JPanel {
 				// The player's own tile holds the player as its character too. Skip it here so the
 				// player is drawn once, below, with its walk animation; drawing it here as well
 				// left a still, idle-bobbing ghost behind the walking sprite.
-				if (unit.hasCharacter() && unit.getCharacter() != player) {
+				if (unit.getCharacter() instanceof Boulder) {
+					// One being pushed keeps its place just ahead of the player while the world slides by.
+					boolean pushed = controller.isPushingBoulder(now) && isAhead(slide, i, j);
+					int boulderX = pushed ? x - offsetX : x;
+					int boulderY = pushed ? y - offsetY : y;
+					boulders.add(new int[] { boulderX, boulderY });
+				} else if (unit.hasCharacter() && unit.getCharacter() != player) {
 					int phase = System.identityHashCode(unit) % IDLE_BOB_PERIOD_MS;
 					Ui.groundShadow(g2d, x + TILE / 2, y + TILE - 5, 30, 8);
 					g2d.drawImage(ImageResources.getMapImage(unit.getCharacter()), x, y + idleBobOffset(now, phase),
@@ -383,13 +398,27 @@ public class GameScreen extends JPanel {
 			}
 		}
 
+		// Drawn after every tile, so the ground sliding past can't cover one being pushed.
+		for (int[] boulder : boulders) {
+			Ui.groundShadow(g2d, boulder[0] + TILE / 2, boulder[1] + TILE - 5, 38, 10);
+			g2d.drawImage(ImageResources.getBoulderImage(), boulder[0], boulder[1], TILE, TILE, this);
+		}
+
 		boolean walking = controller.isSliding(now)
 				|| now - controller.getLastMoveAtMillis() < WALK_ANIMATION_WINDOW_MS;
 		int playerBob = walking ? -walkBobOffset(now) : idleBobOffset(now, 0);
+		if (controller.getSlideDistance() > 1)
+			playerBob = -(int) Math.round(Math.sin(remaining * Math.PI) * LEDGE_HOP_PX);
 		int playerX = SCENE_X + centerCol * TILE;
 		int playerY = SCENE_Y + centerRow * TILE;
 		Ui.groundShadow(g2d, playerX + TILE / 2, playerY + TILE - 5, 30, 8);
 		g2d.drawImage(ImageResources.getImage(player, now, walking), playerX, playerY + playerBob, TILE, TILE, this);
+
+		long sinceHurt = now - controller.getPartyHurtAtMillis();
+		if (sinceHurt < HURT_FLASH_MS) {
+			g2d.setColor(new Color(220, 30, 30, (int) (110 * (1 - sinceHurt / (double) HURT_FLASH_MS))));
+			g2d.fillRect(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+		}
 
 		// A soft vignette draws the eye to the middle of the view.
 		g2d.setPaint(new GradientPaint(0, SCENE_Y, new Color(0, 0, 0, 70), 0, SCENE_Y + 40, new Color(0, 0, 0, 0)));
@@ -400,6 +429,20 @@ public class GameScreen extends JPanel {
 
 		g2d.setClip(previousClip);
 		Ui.frame(g2d, SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+	}
+
+	/** Whether a tile offset from the player is the one directly in front of them. */
+	private static boolean isAhead(Direction direction, int offsetCol, int offsetRow) {
+		switch (direction) {
+		case LEFT:
+			return offsetCol == -1 && offsetRow == 0;
+		case RIGHT:
+			return offsetCol == 1 && offsetRow == 0;
+		case UP:
+			return offsetCol == 0 && offsetRow == -1;
+		default:
+			return offsetCol == 0 && offsetRow == 1;
+		}
 	}
 
 	// ---------------------------------------------------------------- menus

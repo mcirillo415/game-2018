@@ -48,6 +48,8 @@ public final class WorldObject {
 		add("brazier", "It's a brazier. The fire is burning brightly.");
 
 		// Nature
+		add("thorns", "They're sharp thorns. Walking through them would hurt!");
+		add("hot_coals", "The ground is glowing hot. Walking on it would hurt!");
 		add("flowers", "They're pretty flowers. They smell sweet!");
 		add("bush", "It's a leafy bush.");
 		add("cactus", "It's a cactus. Better not touch it!");

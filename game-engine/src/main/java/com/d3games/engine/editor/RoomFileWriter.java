@@ -65,6 +65,15 @@ public class RoomFileWriter {
 				}
 				write(writer, line.toString());
 				break;
+			case TELEPORTER:
+				write(writer, "x" + prefix + "," + cell.getTargetRoom() + "," + cell.getTargetX() + "," + cell.getTargetY());
+				break;
+			case LEDGE:
+				write(writer, "l" + prefix + "," + cell.getLedgeDirection());
+				break;
+			case HAZARD:
+				write(writer, "z" + prefix + "," + cell.getHazardDamage());
+				break;
 			case EMPTY:
 			default:
 				break;
@@ -88,6 +97,9 @@ public class RoomFileWriter {
 				break;
 			case DIALOGUE:
 				write(writer, "v" + prefix + "," + cell.getDialogueText());
+				break;
+			case BOULDER:
+				write(writer, "b" + prefix);
 				break;
 			case QUEST:
 				write(writer, "q" + prefix + "," + cell.getDialogueText());

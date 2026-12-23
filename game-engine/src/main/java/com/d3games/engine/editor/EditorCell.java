@@ -1,12 +1,14 @@
 package com.d3games.engine.editor;
 
+import com.d3games.engine.map.Direction;
+
 public class EditorCell {
 	public enum GroundType {
-		EMPTY, SPACE, OBSTACLE, WILD_GRASS, ITEM_PICKUP, DOOR
+		EMPTY, SPACE, OBSTACLE, WILD_GRASS, ITEM_PICKUP, DOOR, TELEPORTER, LEDGE, HAZARD
 	}
 
 	public enum CharacterType {
-		NONE, NPC, SHOP, DIALOGUE, HEALER, QUEST, PLAYER_START
+		NONE, NPC, SHOP, DIALOGUE, HEALER, QUEST, BOULDER, PLAYER_START
 	}
 
 	public enum LockType {
@@ -20,6 +22,9 @@ public class EditorCell {
 
 	private String pickupKind;
 	private int pickupAmount;
+
+	private Direction ledgeDirection = Direction.DOWN;
+	private int hazardDamage = 4;
 
 	private String targetRoom;
 	private int targetX;
@@ -87,6 +92,25 @@ public class EditorCell {
 		this.pickupAmount = pickupAmount;
 	}
 
+	/** For a ledge: the one way it can be hopped over. */
+	public Direction getLedgeDirection() {
+		return ledgeDirection;
+	}
+
+	public void setLedgeDirection(Direction ledgeDirection) {
+		this.ledgeDirection = ledgeDirection;
+	}
+
+	/** For a hazard: the HP each party member loses per step. */
+	public int getHazardDamage() {
+		return hazardDamage;
+	}
+
+	public void setHazardDamage(int hazardDamage) {
+		this.hazardDamage = hazardDamage;
+	}
+
+	/** For a door or teleporter: the room it leads to. */
 	public String getTargetRoom() {
 		return targetRoom;
 	}

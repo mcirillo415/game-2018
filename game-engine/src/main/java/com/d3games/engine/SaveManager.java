@@ -21,6 +21,8 @@ import com.d3games.engine.item.Inventory;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.item.KeyRing;
 import com.d3games.engine.item.Wallet;
+import com.d3games.engine.map.Boulder;
+import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.ItemPickup;
 import com.d3games.engine.map.MapCoordinate;
 import com.d3games.engine.map.Obstacle;
@@ -77,6 +79,18 @@ public class SaveManager {
 				writer.newLine();
 			}
 
+			for (GameMap map : gameManager.getAll()) {
+				for (Boulder boulder : map.getBoulders()) {
+					Unit home = boulder.getHome();
+					Unit pos = boulder.getPos();
+					if (pos == home)
+						continue;
+					writer.write("boulder=" + map.getId() + "," + home.getX() + "," + home.getY() + ","
+							+ pos.getX() + "," + pos.getY());
+					writer.newLine();
+				}
+			}
+
 			for (String keyName : gameManager.getKeyRing().getAll()) {
 				writer.write("key=" + keyName);
 				writer.newLine();
@@ -94,6 +108,7 @@ public class SaveManager {
 		List<String> collectedLines = new ArrayList<String>();
 		List<String> defeatedLines = new ArrayList<String>();
 		List<String> keyLines = new ArrayList<String>();
+		List<String> boulderLines = new ArrayList<String>();
 
 		try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
 			String line;
@@ -119,6 +134,8 @@ public class SaveManager {
 					collectedLines.add(value);
 				} else if ("defeated".equals(key)) {
 					defeatedLines.add(value);
+				} else if ("boulder".equals(key)) {
+					boulderLines.add(value);
 				} else if ("key".equals(key)) {
 					keyLines.add(value);
 				}
@@ -175,6 +192,11 @@ public class SaveManager {
 			keyRing.add(keyName);
 		gameManager.setKeyRing(keyRing);
 
+		// Boulders make way for the player to be placed, then go where they were when the game was saved.
+		for (GameMap map : gameManager.getAll())
+			for (Boulder boulder : map.getBoulders())
+				boulder.lift();
+
 		String[] playerParts = playerLine.split(",");
 		int playerMapId = Integer.parseInt(playerParts[0]);
 		int playerX = Integer.parseInt(playerParts[1]);
@@ -182,6 +204,17 @@ public class SaveManager {
 		Unit savedPosition = gameManager.get(playerMapId).get(playerX, playerY);
 		if (canStandOn(savedPosition, gameManager.getPlayer()))
 			gameManager.getPlayer().setPos(savedPosition);
+
+		for (GameMap map : gameManager.getAll())
+			map.resetBoulders();
+		for (String boulderLine : boulderLines) {
+			String[] parts = boulderLine.split(",");
+			GameMap map = gameManager.get(Integer.parseInt(parts[0]));
+			Unit home = map.get(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+			for (Boulder boulder : map.getBoulders())
+				if (boulder.getHome() == home)
+					boulder.placeAt(map.get(Integer.parseInt(parts[3]), Integer.parseInt(parts[4])));
+		}
 	}
 
 	/** Writes creatures as "prefix.member" lines, each followed by its usable and spare moves. */

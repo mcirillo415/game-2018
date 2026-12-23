@@ -114,6 +114,9 @@ public class MapEditorFrame extends JFrame {
 		addTool(panel, group, Tool.ground(GroundType.WILD_GRASS, "Wild Grass"), false);
 		addTool(panel, group, Tool.ground(GroundType.ITEM_PICKUP, "Item Pickup..."), false);
 		addTool(panel, group, Tool.ground(GroundType.DOOR, "Door..."), false);
+		addTool(panel, group, Tool.ground(GroundType.TELEPORTER, "Teleporter..."), false);
+		addTool(panel, group, Tool.ground(GroundType.LEDGE, "Ledge..."), false);
+		addTool(panel, group, Tool.ground(GroundType.HAZARD, "Damage Tile..."), false);
 
 		panel.add(Box.createVerticalStrut(10));
 		panel.add(new JLabel("Character"));
@@ -123,6 +126,7 @@ public class MapEditorFrame extends JFrame {
 		addTool(panel, group, Tool.character(CharacterType.SHOP, "Shop NPC"), false);
 		addTool(panel, group, Tool.character(CharacterType.DIALOGUE, "Dialogue NPC..."), false);
 		addTool(panel, group, Tool.character(CharacterType.HEALER, "Healer NPC"), false);
+		addTool(panel, group, Tool.character(CharacterType.BOULDER, "Boulder"), false);
 
 		panel.add(Box.createVerticalGlue());
 		return panel;

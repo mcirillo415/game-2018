@@ -1,5 +1,9 @@
 package com.d3games.engine.map;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 public class GameMap {
 	private int id;
 	private int size = 0;
@@ -9,6 +13,7 @@ public class GameMap {
 	String worldName;
 	private String roomName;
 	private String theme;
+	private final List<Boulder> boulders = new ArrayList<Boulder>();
 
 	public GameMap(int id, int x, int y) {
 		this.id = id;
@@ -61,6 +66,22 @@ public class GameMap {
 	public void replace(Unit unit, int x, int y) {
 		map[x][y] = unit;
 		unit.setLocation(this, x, y);
+	}
+
+	void addBoulder(Boulder boulder) {
+		boulders.add(boulder);
+	}
+
+	public List<Boulder> getBoulders() {
+		return Collections.unmodifiableList(boulders);
+	}
+
+	/** Puts every boulder back where it started. */
+	public void resetBoulders() {
+		for (Boulder boulder : boulders)
+			boulder.lift();
+		for (Boulder boulder : boulders)
+			boulder.placeAt(boulder.getHome());
 	}
 
 	public int getWidth() {

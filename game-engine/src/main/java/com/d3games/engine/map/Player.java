@@ -34,8 +34,10 @@ public class Player {
 		if (pos == null)
 			throw new InvalidMapSetupException();
 		gaze = dir;
-		Unit target = pos.getAdjacent(dir).approach();
+		Unit target = pos.getAdjacent(dir).approach(dir);
 		if (target != null) {
+			if (target.getMap() != getMap())
+				target.getMap().resetBoulders();
 			setPos(target);
 		}
 	}
@@ -59,7 +61,7 @@ public class Player {
 	public void setPos(Unit unit) {
 		if (unit.getMap() == null)
 			throw new InvalidMapSetupException();
-		if (pos != null)
+		if (pos != null && pos.getCharacter() == this)
 			pos.leave();
 		unit.enter(this);
 		pos = unit;

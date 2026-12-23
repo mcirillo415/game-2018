@@ -7,10 +7,14 @@ import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.Door;
 import com.d3games.engine.map.GameMap;
+import com.d3games.engine.map.HazardTile;
 import com.d3games.engine.map.ItemPickup;
+import com.d3games.engine.map.Ledge;
 import com.d3games.engine.map.Obstacle;
+import com.d3games.engine.map.Teleporter;
 import com.d3games.engine.map.Unit;
 import com.d3games.engine.map.WildGrass;
 import com.d3games.toolkit.sprite.SimpleImage;
@@ -24,9 +28,11 @@ public final class TileArt {
 	private static final String DEFAULT_THEME = "grass";
 	private static final String GATE = "gate";
 	private static final String PATH = "path";
+	public static final String TELEPORTER = "teleporter";
+	public static final String HAZARD = "thorns";
 	private static final int GROUND_VARIANTS = 3;
-	private static final int LIQUID_FRAMES = 2;
-	private static final int LIQUID_FRAME_MILLIS = 700;
+	private static final int ANIMATION_FRAMES = 2;
+	private static final int ANIMATION_FRAME_MILLIS = 700;
 
 	private static final Map<String, Image> IMAGES = new HashMap<>();
 
@@ -58,8 +64,8 @@ public final class TileArt {
 
 	/** The picture for a style, or null if there is no such picture. */
 	public static Image image(String style, int tileX, int tileY, long now) {
-		if (isLiquid(style))
-			return load(style + "_" + now / LIQUID_FRAME_MILLIS % LIQUID_FRAMES);
+		if (isLiquid(style) || TELEPORTER.equals(style))
+			return load(style + "_" + now / ANIMATION_FRAME_MILLIS % ANIMATION_FRAMES);
 		Image single = load(style);
 		return single != null ? single
 				: load(style + "_" + Math.floorMod(tileX * 7 + tileY * 13 + tileX * tileY, GROUND_VARIANTS));
@@ -74,6 +80,11 @@ public final class TileArt {
 		return "ash".equals(theme) ? "tall_grass_ash" : "tall_grass";
 	}
 
+	/** The picture of a ledge that drops away in the given direction. */
+	public static String ledgeStyle(Direction direction) {
+		return "ledge_" + direction.name().toLowerCase();
+	}
+
 	private static String styleOf(Unit unit) {
 		if (unit.getStyle() != null)
 			return unit.getStyle();
@@ -83,6 +94,12 @@ public final class TileArt {
 			return "itemPickup";
 		if (unit instanceof Door)
 			return "door";
+		if (unit instanceof Teleporter)
+			return TELEPORTER;
+		if (unit instanceof Ledge)
+			return ledgeStyle(((Ledge) unit).getDirection());
+		if (unit instanceof HazardTile)
+			return HAZARD;
 		return unit instanceof Obstacle ? "brick" : null;
 	}
 
