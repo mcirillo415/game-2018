@@ -16,6 +16,7 @@ import com.d3games.toolkit.menu.Menu;
 
 public class GameManager {
 	private static final int STARTING_BONES = 20;
+	public static final String PLAYER_NAME = "Player";
 
 	private static GameManager manager;
 
@@ -37,7 +38,8 @@ public class GameManager {
 		private Menu activeMenu;
 		private boolean battlePending;
 		private boolean pendingBattleEscapable = true;
-		private boolean shopPending;
+		private Menu pendingMenu;
+		private List<Combatant> storage = new ArrayList<Combatant>();
 		private String pendingMessage;
 		private List<MapCoordinate> collectedPickups = new ArrayList<MapCoordinate>();
 		private List<MapCoordinate> defeatedNpcs = new ArrayList<MapCoordinate>();
@@ -93,7 +95,7 @@ public class GameManager {
 
 	public Party getParty() {
 		if (state.party == null) {
-			Combatant starter = new Combatant("Player", 100, 20, 5);
+			Combatant starter = new Combatant(PLAYER_NAME, 100, 20, 5);
 			starter.resetMovesToLearnset();
 			state.party = new Party(starter);
 		}
@@ -110,6 +112,11 @@ public class GameManager {
 
 	public void setParty(Party party) {
 		state.party = party;
+	}
+
+	/** Creatures the player owns that aren't in the party. */
+	public List<Combatant> getStorage() {
+		return state.storage;
 	}
 
 	public Menu getMainMenu() {
@@ -189,16 +196,16 @@ public class GameManager {
 		state.pendingSourceNpc = null;
 	}
 
-	public void triggerShop() {
-		state.shopPending = true;
+	/** Asks the UI to open a menu over the world map, such as a shop or the storage box. */
+	public void triggerMenu(Menu menu) {
+		state.pendingMenu = menu;
 	}
 
-	public boolean isShopPending() {
-		return state.shopPending;
-	}
-
-	public void clearPendingShop() {
-		state.shopPending = false;
+	/** The menu waiting to be opened, or null; it is only handed over once. */
+	public Menu consumePendingMenu() {
+		Menu menu = state.pendingMenu;
+		state.pendingMenu = null;
+		return menu;
 	}
 
 	public void triggerMessage(String message) {
@@ -217,6 +224,10 @@ public class GameManager {
 
 	public void recordPickupCollected(int mapId, int x, int y) {
 		state.collectedPickups.add(new MapCoordinate(mapId, x, y));
+	}
+
+	public boolean isPickupCollected(int mapId, int x, int y) {
+		return state.collectedPickups.contains(new MapCoordinate(mapId, x, y));
 	}
 
 	public List<MapCoordinate> getCollectedPickups() {

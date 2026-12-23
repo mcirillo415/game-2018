@@ -124,4 +124,13 @@ public class BattleTest {
 
 		assertEquals(StatusEffect.POISON, enemy.getStatus());
 	}
+
+	@Test
+	public void memberFelledByRecoilIsReplacedEvenIfTheEnemyDealsNoDamage() {
+		Battle battle = new Battle(party, enemy, true);
+		battle.setEnemyMoveSelector((self, opponent) -> Moves.HOWL);
+		starter.takeDamage(10);
+		battle.enemyAttack();
+		assertEquals(backup, battle.getPlayer());
+	}
 }

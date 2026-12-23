@@ -64,24 +64,8 @@ public class SaveManager {
 			writer.write("party.active=" + members.indexOf(party.getActive()));
 			writer.newLine();
 
-			for (int i = 0; i < members.size(); i++) {
-				Combatant member = members.get(i);
-				writer.write("party.member=" + member.getName() + "," + member.getLevel() + ","
-						+ member.getMaximumHealth() + "," + member.getAttackPower() + "," + member.getDefense() + ","
-						+ member.getHealth() + "," + member.getExperience() + "," + member.getElementType() + ","
-						+ member.getStatus());
-				writer.newLine();
-				for (Move move : member.getMoves()) {
-					writer.write("party.move=" + i + "," + formatMove(move));
-					writer.newLine();
-				}
-				for (Move move : member.getKnownMoves()) {
-					if (member.getMoves().contains(move))
-						continue;
-					writer.write("party.known=" + i + "," + formatMove(move));
-					writer.newLine();
-				}
-			}
+			writeCreatures(writer, "party", members);
+			writeCreatures(writer, "box", gameManager.getStorage());
 
 			for (MapCoordinate pickup : gameManager.getCollectedPickups()) {
 				writer.write("collected=" + pickup.mapId + "," + pickup.x + "," + pickup.y);
@@ -105,9 +89,8 @@ public class SaveManager {
 		String walletLine = null;
 		String inventoryLine = null;
 		int activeIndex = 0;
-		List<String> memberLines = new ArrayList<String>();
-		Map<Integer, List<String>> moveLinesByMember = new HashMap<Integer, List<String>>();
-		Map<Integer, List<String>> knownLinesByMember = new HashMap<Integer, List<String>>();
+		CreatureLines partyLines = new CreatureLines();
+		CreatureLines boxLines = new CreatureLines();
 		List<String> collectedLines = new ArrayList<String>();
 		List<String> defeatedLines = new ArrayList<String>();
 		List<String> keyLines = new ArrayList<String>();
@@ -128,12 +111,10 @@ public class SaveManager {
 					inventoryLine = value;
 				} else if ("party.active".equals(key)) {
 					activeIndex = Integer.parseInt(value);
-				} else if ("party.member".equals(key)) {
-					memberLines.add(value);
-				} else if ("party.move".equals(key)) {
-					addByMember(moveLinesByMember, value);
-				} else if ("party.known".equals(key)) {
-					addByMember(knownLinesByMember, value);
+				} else if (key.startsWith("party.")) {
+					partyLines.add(key.substring("party.".length()), value);
+				} else if (key.startsWith("box.")) {
+					boxLines.add(key.substring("box.".length()), value);
 				} else if ("collected".equals(key)) {
 					collectedLines.add(value);
 				} else if ("defeated".equals(key)) {
@@ -146,33 +127,14 @@ public class SaveManager {
 
 		GameManager gameManager = GameManager.getInstance();
 
-		List<Combatant> members = new ArrayList<Combatant>();
-		for (int i = 0; i < memberLines.size(); i++) {
-			String[] parts = memberLines.get(i).split(",");
-			Combatant combatant = new Combatant(parts[0], Integer.parseInt(parts[2]),
-					Integer.parseInt(parts[3]), Integer.parseInt(parts[4]), Integer.parseInt(parts[1]));
-			combatant.setElementType(ElementType.valueOf(parts[7]));
-			combatant.setHealth(Integer.parseInt(parts[5]));
-			combatant.setExperience(Integer.parseInt(parts[6]));
-			if (parts.length > 8)
-				combatant.setStatus(StatusEffect.valueOf(parts[8]));
-
-			List<Move> moves = parseMoves(moveLinesByMember.get(i));
-			if (!moves.isEmpty())
-				combatant.setMoves(moves);
-			for (Move move : parseMoves(knownLinesByMember.get(i)))
-				combatant.learnMove(move);
-			// A save from before moves were learned by level still gets the ones it has earned.
-			combatant.learnMovesForLevel();
-
-			members.add(combatant);
-		}
-
+		List<Combatant> members = partyLines.parse();
 		Party party = new Party(members.get(0));
 		for (int i = 1; i < members.size(); i++)
 			party.add(members.get(i));
 		party.setActiveIndex(activeIndex);
 		gameManager.setParty(party);
+		gameManager.getStorage().clear();
+		gameManager.getStorage().addAll(boxLines.parse());
 
 		Inventory inventory = new Inventory();
 		for (String entry : inventoryLine.split(",")) {
@@ -222,11 +184,69 @@ public class SaveManager {
 			gameManager.getPlayer().setPos(savedPosition);
 	}
 
-	private static void addByMember(Map<Integer, List<String>> linesByMember, String value) {
-		int commaIndex = value.indexOf(',');
-		int memberIndex = Integer.parseInt(value.substring(0, commaIndex));
-		linesByMember.computeIfAbsent(memberIndex, index -> new ArrayList<String>())
-				.add(value.substring(commaIndex + 1));
+	/** Writes creatures as "prefix.member" lines, each followed by its usable and spare moves. */
+	private static void writeCreatures(BufferedWriter writer, String prefix, List<Combatant> creatures)
+			throws IOException {
+		for (int i = 0; i < creatures.size(); i++) {
+			Combatant member = creatures.get(i);
+			writer.write(prefix + ".member=" + member.getName() + "," + member.getLevel() + ","
+					+ member.getMaximumHealth() + "," + member.getAttackPower() + "," + member.getDefense() + ","
+					+ member.getHealth() + "," + member.getExperience() + "," + member.getElementType() + ","
+					+ member.getStatus());
+			writer.newLine();
+			for (Move move : member.getMoves()) {
+				writer.write(prefix + ".move=" + i + "," + formatMove(move));
+				writer.newLine();
+			}
+			for (Move move : member.getKnownMoves()) {
+				if (member.getMoves().contains(move))
+					continue;
+				writer.write(prefix + ".known=" + i + "," + formatMove(move));
+				writer.newLine();
+			}
+		}
+	}
+
+	/** Gathers the lines written by writeCreatures, to be turned back into creatures. */
+	private static final class CreatureLines {
+		private final List<String> members = new ArrayList<String>();
+		private final Map<Integer, List<String>> moves = new HashMap<Integer, List<String>>();
+		private final Map<Integer, List<String>> known = new HashMap<Integer, List<String>>();
+
+		private void add(String kind, String value) {
+			if ("member".equals(kind)) {
+				members.add(value);
+				return;
+			}
+			int commaIndex = value.indexOf(',');
+			int memberIndex = Integer.parseInt(value.substring(0, commaIndex));
+			("move".equals(kind) ? moves : known).computeIfAbsent(memberIndex, index -> new ArrayList<String>())
+					.add(value.substring(commaIndex + 1));
+		}
+
+		private List<Combatant> parse() {
+			List<Combatant> creatures = new ArrayList<Combatant>();
+			for (int i = 0; i < members.size(); i++) {
+				String[] parts = members.get(i).split(",");
+				Combatant combatant = new Combatant(parts[0], Integer.parseInt(parts[2]),
+						Integer.parseInt(parts[3]), Integer.parseInt(parts[4]), Integer.parseInt(parts[1]));
+				combatant.setElementType(ElementType.valueOf(parts[7]));
+				combatant.setHealth(Integer.parseInt(parts[5]));
+				combatant.setExperience(Integer.parseInt(parts[6]));
+				if (parts.length > 8)
+					combatant.setStatus(StatusEffect.valueOf(parts[8]));
+
+				List<Move> usable = parseMoves(moves.get(i));
+				if (!usable.isEmpty())
+					combatant.setMoves(usable);
+				for (Move move : parseMoves(known.get(i)))
+					combatant.learnMove(move);
+				// A save from before moves were learned by level still gets the ones it has earned.
+				combatant.learnMovesForLevel();
+				creatures.add(combatant);
+			}
+			return creatures;
+		}
 	}
 
 	private static String formatMove(Move move) {

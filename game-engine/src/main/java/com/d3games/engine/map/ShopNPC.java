@@ -1,6 +1,7 @@
 package com.d3games.engine.map;
 
 import com.d3games.engine.GameManager;
+import com.d3games.engine.menu.ShopMenu;
 
 public class ShopNPC extends NPC {
 
@@ -14,12 +15,7 @@ public class ShopNPC extends NPC {
 
 	@Override
 	public String prompt() {
-		GameManager.getInstance().triggerShop();
+		GameManager.getInstance().triggerMenu(new ShopMenu());
 		return "Welcome to the shop! Take a look around.";
-	}
-
-	@Override
-	public String toFile() {
-		return "k" + pos.getMap().getId() + pos.getX() + pos.getY();
 	}
 }

@@ -17,9 +17,4 @@ public class HealerNPC extends NPC {
 		GameManager.getInstance().getParty().healAll();
 		return "Your party has been fully healed!";
 	}
-
-	@Override
-	public String toFile() {
-		return "h" + pos.getMap().getId() + pos.getX() + pos.getY();
-	}
 }

@@ -52,6 +52,9 @@ t,<mapId>,<x>,<y>,<style>             # Style the tile already placed there: nam
                                       # ("gate" doors draw themselves open or locked)
 d,<mapId>,<x>,<y>,<targetMapId>,<targetX>,<targetY>   # Door to another map
 p,<mapId>,<x>,<y>                     # Player starting position
+f,<mapId>,<x>,<y>,<kind>,<amount>     # Hide an item on the tile already placed there, found by interacting with it
+q,<mapId>,<x>,<y>,<wanted>,<amount>,<rewardKind>,<rewardAmount>,<text>
+                                      # Quest villager: wants items (POTION) or to see a creature (Ice Dog)
 n,<mapId>,<x>,<y>[,<initiatesBattle>] # NPC; trailing bool is optional, defaults to true
 ```
 
@@ -73,7 +76,7 @@ n,<mapId>,<x>,<y>[,<initiatesBattle>] # NPC; trailing bool is optional, defaults
 mvn clean package
 
 # Run from pokemon-clone-core
-java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
+java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 # (Or directly: Main.java loads world3.txt from resources)
 ```
 
@@ -93,6 +96,10 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 - Add a case to the comma-format branch of `MapCreator.generateMap()` (e.g., `type == 'x'`)
 - Give it a default picture in `TileArt.styleOf()`
 
+**Describing a map object, or giving it an action**:
+- Add its tile style (the `t` line's style in the map file) to the table in `WorldObject`; every tile with that style then responds to CONFIRM
+- For an action, also pass a `WorldObject.Action`: it receives the tile, does its work, and returns text to show after the description (see `sleep`, used by beds)
+
 **Adding menu items**:
 - Edit `MenuCreator.generateMenu()` to call `mainMenu.add("Label", item)`, where `item` is a `MenuItem` (a lambda returning a `MenuResult` works)
 - Menu hierarchy is built recursively (Menu.add can take another Menu)
@@ -106,6 +113,16 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 - Stat raises and drops are held by `Battle`, so they end with it
 - `AttackMoveItem` applies `TypeChart.getMultiplier(move.getElementType(), enemy.getElementType())` to damage automatically
 
+**Changing wild encounters**:
+- `WildArea` lists the species and level range for each room, by room name. `Combatant.atLevel()` scales stats without evolving
+- Trainers choose moves with `SmartMoveSelector`; wild creatures use `RandomMoveSelector`
+
+**After a battle**:
+- `Battle.getGrowths()` lists who leveled up (benched members get half experience). `GameController` queues their messages and evolution scenes as follow-ups, shown one per CONFIRM
+
+**Opening a menu from the world map**:
+- Call `GameManager.triggerMenu(menu)` from a character's `prompt()` or a `WorldObject` action (see the shop and the storage box)
+
 **Fixing movement bugs**:
 - Check `Player.move()` logic and `Unit.getMap()` state
 - Verify `GameMap.get(x, y)` bounds checking (returns null outside bounds, not exception)
@@ -113,10 +130,11 @@ java -jar pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPSHOT.jar
 
 ## Game Mode System
 
-**Four Modes (managed by GameController):**
+**Main modes (managed by GameController):**
 - **WORLD_MAP**: Explore the world with arrow keys, CONFIRM to engage NPCs/doors, MENU to open the main menu, BATTLE to start a battle. Also checks for a pending battle (from `WildGrass`/`NPC`) after every action
 - **MENU**: Navigate main menu with arrow keys, MOVE_RIGHT to open submenus, CONFIRM to select, MOVE_LEFT to go back, MENU key to return to world
 - **BATTLE**: Same navigation as MENU, rendered inline in the battle screen's menu box (header reads "BATTLE" or "SELECT ATTACK" depending on the active submenu). The MENU key returns to the world map; the BATTLE key just reopens the top-level battle menu, it does not exit
+- **EVOLUTION**: The evolution scene, shown after a battle; CONFIRM leaves it once the new form is revealed
 - **GAME_OVER**: Entered when the player's HP hits 0; CONFIRM heals the player and returns to WORLD_MAP
 
 **Key bindings are configurable**, not hardcoded: `game-ui/src/main/resources/com/d3games/gameui/keybindings.properties` maps `move.up`/`move.down`/`move.left`/`move.right`/`confirm`/`menu`/`battle` to `KeyEvent.VK_*` names. Defaults are UP/DOWN/LEFT/RIGHT/SPACE/P/B.

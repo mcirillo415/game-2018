@@ -269,6 +269,7 @@ s,0,11,9
 t,0,11,9,path
 s,0,11,10
 s,0,11,11
+q,0,11,11,Ice Dog,1,POKEBALL,3,I've never seen an Ice Dog! They say they live in the snow up north. Could you show me one?
 s,0,11,12
 o,0,11,13
 t,0,11,13,tree

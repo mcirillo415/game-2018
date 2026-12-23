@@ -10,6 +10,7 @@ import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.HealerNPC;
 import com.d3games.engine.map.NPC;
 import com.d3games.engine.map.Player;
+import com.d3games.engine.map.QuestNPC;
 import com.d3games.engine.map.ShopNPC;
 import com.d3games.toolkit.sprite.SimpleImage;
 import com.d3games.toolkit.sprite.SpriteAnimation;
@@ -22,6 +23,7 @@ public class ImageResources {
 		put(NPC.class, new CharacterImage(getURL("characters/npc/dog.png")));
 		put(ShopNPC.class, new CharacterImage(getURL("characters/npc/shopkeeper.png")));
 		put(DialogueNPC.class, new CharacterImage(getURL("characters/npc/villager.png")));
+		put(QuestNPC.class, new CharacterImage(getURL("characters/npc/villager.png")));
 		put(HealerNPC.class, new CharacterImage(getURL("characters/npc/healer.png")));
 
 		CharacterImage playerImage = new CharacterImage(

@@ -62,6 +62,18 @@ public class Combatant {
 		this.experienceToNextLevel = experienceToLevel(level);
 	}
 
+	/**
+	 * A combatant whose stats are given for one level, met at another: they grow or shrink by the
+	 * usual amount per level. Unlike leveling up, this never evolves it.
+	 */
+	public static Combatant atLevel(String name, int maximumHealth, int attackPower, int defense, int statsLevel,
+			int level) {
+		int levels = level - statsLevel;
+		return new Combatant(name, Math.max(1, maximumHealth + levels * LEVEL_UP_HEALTH_GAIN),
+				Math.max(1, attackPower + levels * LEVEL_UP_ATTACK_GAIN),
+				Math.max(0, defense + levels * LEVEL_UP_DEFENSE_GAIN), level);
+	}
+
 	public Combatant(Combatant other) {
 		this.name = other.name;
 		this.maximumHealth = other.maximumHealth;

@@ -12,9 +12,4 @@ public class DialogueNPC extends NPC {
 	public String prompt() {
 		return dialogue;
 	}
-
-	@Override
-	public String toFile() {
-		return "v" + pos.getMap().getId() + pos.getX() + pos.getY();
-	}
 }

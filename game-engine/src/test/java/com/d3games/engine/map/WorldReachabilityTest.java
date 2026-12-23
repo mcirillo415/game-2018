@@ -47,6 +47,9 @@ public class WorldReachabilityTest {
 					if (unit == null)
 						continue;
 					boolean matters = unit instanceof Door || unit instanceof ItemPickup || unit.hasCharacter();
+					boolean usable = unit.hasHiddenItem() || "storage_box".equals(unit.getStyle());
+					if (usable && !hasReachedNeighbour(unit, reached))
+						missed.add(map.getRoomName() + " " + x + "," + y + " object");
 					if (matters && !reached.contains(unit))
 						missed.add(map.getRoomName() + " " + x + "," + y + " " + unit.getClass().getSimpleName());
 				}
@@ -66,6 +69,15 @@ public class WorldReachabilityTest {
 						assertFalse(door, landing.hasCharacter() && landing.getCharacter() != game.getPlayer());
 					}
 		}
+	}
+
+	private static boolean hasReachedNeighbour(Unit unit, Set<Unit> reached) {
+		for (int[] step : new int[][] { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } }) {
+			Unit neighbour = unit.getMap().get(unit.getX() + step[0], unit.getY() + step[1]);
+			if (reached.contains(neighbour) && !neighbour.hasCharacter())
+				return true;
+		}
+		return false;
 	}
 
 	/** Flood-fills from the start, taking keys and beating trainers as they are met, until nothing new opens. */

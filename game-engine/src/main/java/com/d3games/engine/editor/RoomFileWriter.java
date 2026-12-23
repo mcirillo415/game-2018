@@ -31,6 +31,8 @@ public class RoomFileWriter {
 					writeGroundLine(writer, room.getId(), x, y, cell);
 					if (cell.getStyle() != null)
 						write(writer, "t," + room.getId() + "," + x + "," + y + "," + cell.getStyle());
+					if (cell.getHiddenItem() != null)
+						write(writer, "f," + room.getId() + "," + x + "," + y + "," + cell.getHiddenItem());
 					writeCharacterLine(writer, room.getId(), x, y, cell);
 				}
 			}
@@ -86,6 +88,9 @@ public class RoomFileWriter {
 				break;
 			case DIALOGUE:
 				write(writer, "v" + prefix + "," + cell.getDialogueText());
+				break;
+			case QUEST:
+				write(writer, "q" + prefix + "," + cell.getDialogueText());
 				break;
 			case NONE:
 			default:

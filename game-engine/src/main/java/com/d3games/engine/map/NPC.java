@@ -23,10 +23,6 @@ public class NPC extends Player {
 		this.initiatesBattle = initiatesBattle;
 	}
 
-	public String toFile() {
-		return "n" + pos.getMap().getId() + pos.getX() + pos.getY();
-	}
-
 	public boolean initiatesBattle() {
 		return initiatesBattle;
 	}

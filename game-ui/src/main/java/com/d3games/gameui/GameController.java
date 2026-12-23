@@ -2,12 +2,18 @@ package com.d3games.gameui;
 
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.function.LongConsumer;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.InvalidMoveException;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.battle.Evolution;
+import com.d3games.engine.battle.Growth;
+import com.d3games.engine.battle.SmartMoveSelector;
 import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.MapCoordinate;
@@ -17,7 +23,6 @@ import com.d3games.engine.menu.HealMenu;
 import com.d3games.engine.menu.InventoryMenu;
 import com.d3games.engine.menu.PartyMenu;
 import com.d3games.engine.menu.ReviveMenu;
-import com.d3games.engine.menu.ShopMenu;
 import com.d3games.engine.sound.SoundEffect;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.menu.Menu;
@@ -39,6 +44,17 @@ public class GameController extends KeyAdapter {
 	private long lastMoveAtMillis;
 	private long enemyHitAtMillis;
 	private long playerHitAtMillis;
+	private boolean battleEndHandled;
+
+	/** How long the evolving creature flickers before its new form is revealed, and the pause after. */
+	static final int EVOLUTION_REVEAL_MILLIS = 2400;
+	private static final int EVOLUTION_PAUSE_MILLIS = 600;
+	/** Messages and evolution scenes still to be shown after a battle, one per CONFIRM. */
+	private final Deque<LongConsumer> followUps = new ArrayDeque<LongConsumer>();
+	private Growth evolution;
+	private long evolutionStartMillis;
+	private boolean evolutionRevealed;
+	private GameMode modeAfterEvolution;
 
 	/** How long one tile-to-tile slide takes; also the fastest the player can walk. */
 	static final int SLIDE_MILLIS = 170;
@@ -108,9 +124,15 @@ public class GameController extends KeyAdapter {
 
 	@Override
 	public void keyPressed(KeyEvent e) {
-		message = null;
 		GameAction action = keyBindings.resolve(e.getKeyCode());
 		long now = System.currentTimeMillis();
+		if (gameMode == GameMode.EVOLUTION || !followUps.isEmpty()) {
+			if (action == GameAction.CONFIRM)
+				showNextFollowUp(now);
+			onChange.run();
+			return;
+		}
+		message = null;
 
 		boolean trackingBattleHp = gameMode == GameMode.BATTLE && battle != null && battle.isActive();
 		Combatant playerBeforeHit = trackingBattleHp ? battle.getPlayer() : null;
@@ -170,12 +192,12 @@ public class GameController extends KeyAdapter {
 				else if (action == GameAction.MOVE_LEFT) {
 					if (inBattleSubmenu())
 						backToBattleMenu();
-					else if (activeMenu instanceof ShopMenu)
-						closeMenu();
 					else {
 						Menu previous = activeMenu.back();
 						if (previous != null)
 							setActiveMenu(previous);
+						else if (gameMode == GameMode.MENU && activeMenu != GameManager.getInstance().getMainMenu())
+							closeMenu(); // one opened straight from the map, like the shop
 					}
 				}
 			}
@@ -263,7 +285,10 @@ public class GameController extends KeyAdapter {
 	 * starts any battle the last step triggered, which waits so the step is seen to finish first.
 	 */
 	public void tick(long now) {
-		if (gameMode != GameMode.WORLD_MAP || isSliding(now))
+		if (gameMode == GameMode.EVOLUTION && !evolutionRevealed
+				&& now - evolutionStartMillis >= EVOLUTION_REVEAL_MILLIS)
+			revealEvolution();
+		if (gameMode != GameMode.WORLD_MAP || isSliding(now) || !followUps.isEmpty())
 			return;
 		boolean changed = false;
 		if (GameManager.getInstance().isBattlePending()) {
@@ -345,9 +370,9 @@ public class GameController extends KeyAdapter {
 			manager.clearPendingBattle();
 			startBattle(escapable, sourceNpc);
 		}
-		if (gameMode == GameMode.WORLD_MAP && manager.isShopPending()) {
-			manager.clearPendingShop();
-			setActiveMenu(new ShopMenu());
+		Menu pendingMenu = gameMode == GameMode.WORLD_MAP ? manager.consumePendingMenu() : null;
+		if (pendingMenu != null) {
+			setActiveMenu(pendingMenu);
 			gameMode = GameMode.MENU;
 		}
 		if (manager.isMessagePending())
@@ -356,6 +381,7 @@ public class GameController extends KeyAdapter {
 
 	private void startBattle(boolean escapable, MapCoordinate sourceNpc) {
 		returnToBattle = false;
+		battleEndHandled = false;
 		queuedDirection = null;
 		slideDirection = null;
 		TrainerType trainerType = sourceNpc != null ? TrainerType.forRoomId(sourceNpc.mapId) : null;
@@ -364,8 +390,9 @@ public class GameController extends KeyAdapter {
 			enemyType = trainerType.getSpriteType();
 			enemyCombatant = trainerType.newCombatant();
 		} else {
-			enemyType = EnemyType.random();
-			enemyCombatant = enemyType.newCombatant();
+			WildArea area = WildArea.forRoom(player.getMap().getRoomName());
+			enemyType = area != null ? area.randomSpecies() : EnemyType.random();
+			enemyCombatant = area != null ? area.newCombatant(enemyType) : enemyType.newCombatant();
 		}
 		battle = new Battle(
 			GameManager.getInstance().getParty(),
@@ -373,6 +400,8 @@ public class GameController extends KeyAdapter {
 			escapable,
 			sourceNpc
 		);
+		if (trainerType != null)
+			battle.setEnemyMoveSelector(new SmartMoveSelector());
 		GameManager.getInstance().setBattle(battle);
 		setActiveMenu(GameManager.getInstance().getBattleMenu());
 		gameMode = GameMode.BATTLE;
@@ -390,8 +419,12 @@ public class GameController extends KeyAdapter {
 	}
 
 	private void returnToWorldIfBattleEnded() {
-		if (battle == null || battle.isActive())
+		// Messages from menus opened later on also come through here; the ending only counts once.
+		if (battle == null || battle.isActive() || battleEndHandled && gameMode != GameMode.BATTLE)
 			return;
+		if (!battleEndHandled)
+			queueFollowUps();
+		battleEndHandled = true;
 		// The battle can end from inside one of its submenus (a winning attack, say). Drop the
 		// way back to it, or Left in a later overworld menu would reopen the finished battle.
 		returnToBattle = false;
@@ -406,6 +439,64 @@ public class GameController extends KeyAdapter {
 			setActiveMenu(GameManager.getInstance().getMainMenu());
 			gameMode = GameMode.WORLD_MAP;
 		}
+	}
+
+	/** Lines up what winning did for the party beyond what the battle's own message says. */
+	private void queueFollowUps() {
+		for (Growth growth : battle.getGrowths()) {
+			if (growth.getMember() != battle.getPlayer())
+				followUps.add(now -> message = growth.getNameBefore() + ": " + growth.describe());
+			if (growth.isEvolved())
+				followUps.add(now -> startEvolution(growth, now));
+		}
+	}
+
+	/** Moves on to the next message or scene; an evolution can't be skipped before its reveal. */
+	private void showNextFollowUp(long now) {
+		if (gameMode == GameMode.EVOLUTION) {
+			if (!evolutionRevealed || now - evolutionStartMillis < EVOLUTION_REVEAL_MILLIS + EVOLUTION_PAUSE_MILLIS)
+				return;
+			gameMode = modeAfterEvolution;
+			evolution = null;
+		}
+		message = null;
+		if (!followUps.isEmpty())
+			followUps.poll().accept(now);
+	}
+
+	private void startEvolution(Growth growth, long now) {
+		evolution = growth;
+		evolutionStartMillis = now;
+		evolutionRevealed = false;
+		modeAfterEvolution = gameMode;
+		gameMode = GameMode.EVOLUTION;
+		message = "What? " + growth.getNameBefore() + " is evolving!";
+	}
+
+	private void revealEvolution() {
+		evolutionRevealed = true;
+		Evolution gains = Evolution.of(evolution.getNameBefore());
+		message = evolution.getNameBefore() + " evolved into " + evolution.getMember().getName() + "!  HP +"
+				+ gains.getHealthGain() + "   ATK +" + gains.getAttackGain() + "   DEF +" + gains.getDefenseGain();
+		SoundPlayer.play(SoundEffect.EVOLVE);
+	}
+
+	/** The evolution being shown, or null. */
+	public Growth getEvolution() {
+		return evolution;
+	}
+
+	public long getEvolutionStartMillis() {
+		return evolutionStartMillis;
+	}
+
+	public boolean isEvolutionRevealed() {
+		return evolutionRevealed;
+	}
+
+	/** True when CONFIRM will show something more, so the screen can say so. */
+	public boolean hasMoreToShow() {
+		return gameMode == GameMode.EVOLUTION ? evolutionRevealed : !followUps.isEmpty();
 	}
 
 	private void setActiveMenu(Menu menu) {

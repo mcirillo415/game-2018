@@ -29,11 +29,6 @@ public class Door extends Unit {
 		setTarget(target, x, y);
 	}
 
-	@Override
-	protected String getBackgroundUrl() {
-		return "door.png";
-	}
-
 	public void setTarget(int targetKey, int x, int y) {
 		this.targetKey = targetKey;
 		targetX = x;
@@ -70,10 +65,8 @@ public class Door extends Unit {
 
 	@Override
 	public Unit approach() {
-		if (isLocked() && lockType == LockType.KEY)
-			throw new InvalidMoveException("This door is locked. You need the " + requiredKeyName + ".");
 		if (isLocked())
-			throw new InvalidMoveException("This door is locked until you defeat the guard.");
+			throw new InvalidMoveException(lockedMessage());
 
 		Unit target = getTarget();
 		if (target == null)
@@ -83,12 +76,12 @@ public class Door extends Unit {
 
 	@Override
 	public String prompt() {
-		return "It's a door.";
+		return isLocked() ? lockedMessage() : "It's a door.";
 	}
 
-	@Override
-	public String toFile() {
-		return "d" + map.getId() + xLoc + yLoc + targetKey + targetX + targetY;
+	private String lockedMessage() {
+		return lockType == LockType.KEY ? "This door is locked. You need the " + requiredKeyName + "."
+				: "This door is locked until you defeat the guard.";
 	}
 
 }

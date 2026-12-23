@@ -156,6 +156,7 @@ s,11,7,10
 t,11,7,10,path
 o,11,7,11
 t,11,7,11,bush
+f,11,7,11,POKEBALL,1
 o,11,7,12
 t,11,7,12,tree
 d,11,8,0,crossroads,7,9
@@ -214,6 +215,7 @@ s,11,10,7
 s,11,10,8
 s,11,10,9
 s,11,10,10
+q,11,10,10,POTION,2,REVIVE,1,My pup got hurt in the tall grass. Could you bring me 2 Potions?
 s,11,10,11
 o,11,10,12
 t,11,10,12,tree

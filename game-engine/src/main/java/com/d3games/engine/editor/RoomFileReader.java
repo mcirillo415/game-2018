@@ -38,10 +38,7 @@ public class RoomFileReader {
 				line = line.trim();
 				if (line.isEmpty())
 					continue;
-				if (line.indexOf(',') >= 0)
-					parseCommaLine(line, roomName, roomHolder, roomFile);
-				else
-					parseCompactLine(line, roomName, roomHolder, roomFile);
+				parseLine(line, roomName, roomHolder, roomFile);
 			}
 		}
 		if (roomHolder[0] == null)
@@ -49,7 +46,7 @@ public class RoomFileReader {
 		return roomHolder[0];
 	}
 
-	private void parseCommaLine(String line, String roomName, EditorRoom[] roomHolder, File roomFile) {
+	private void parseLine(String line, String roomName, EditorRoom[] roomHolder, File roomFile) {
 		String[] values = line.split(",");
 		char type = values[0].charAt(0);
 		int x;
@@ -120,40 +117,11 @@ public class RoomFileReader {
 			cell.setCharacterType(EditorCell.CharacterType.SHOP);
 		} else if (type == 'h') {
 			cell.setCharacterType(EditorCell.CharacterType.HEALER);
-		} else if (type == 'v') {
-			cell.setCharacterType(EditorCell.CharacterType.DIALOGUE);
+		} else if (type == 'f') {
+			cell.setHiddenItem(values[valueOffset] + "," + values[valueOffset + 1]);
+		} else if (type == 'v' || type == 'q') {
+			cell.setCharacterType(type == 'v' ? EditorCell.CharacterType.DIALOGUE : EditorCell.CharacterType.QUEST);
 			cell.setDialogueText(String.join(",", Arrays.copyOfRange(values, valueOffset, values.length)));
-		}
-	}
-
-	/** Mirrors MapCreator's legacy single-digit compact format, still present in some hand-authored room files. */
-	private void parseCompactLine(String line, String roomName, EditorRoom[] roomHolder, File roomFile) {
-		int x = Character.getNumericValue(line.charAt(2));
-		int y = Character.getNumericValue(line.charAt(3));
-		char type = line.charAt(0);
-
-		if (type == 'm') {
-			int id = Character.getNumericValue(line.charAt(1));
-			roomHolder[0] = new EditorRoom(id, roomName, x, y);
-			return;
-		}
-		requireRoom(roomHolder, roomFile);
-
-		EditorCell cell = roomHolder[0].getCell(x, y);
-		if (type == 's') {
-			cell.setGroundType(EditorCell.GroundType.SPACE);
-		} else if (type == 'o') {
-			cell.setGroundType(EditorCell.GroundType.OBSTACLE);
-		} else if (type == 'd') {
-			cell.setGroundType(EditorCell.GroundType.DOOR);
-			cell.setTargetRoom(String.valueOf(Character.getNumericValue(line.charAt(4))));
-			cell.setTargetX(Character.getNumericValue(line.charAt(5)));
-			cell.setTargetY(Character.getNumericValue(line.charAt(6)));
-		} else if (type == 'p') {
-			cell.setCharacterType(EditorCell.CharacterType.PLAYER_START);
-		} else if (type == 'n') {
-			cell.setCharacterType(EditorCell.CharacterType.NPC);
-			cell.setNpcInitiatesBattle(true);
 		}
 	}
 

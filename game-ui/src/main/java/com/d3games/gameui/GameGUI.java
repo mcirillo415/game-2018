@@ -1,7 +1,7 @@
 package com.d3games.gameui;
 
-import java.io.File;
 import java.io.IOException;
+import java.net.URL;
 
 import javax.swing.JFrame;
 
@@ -11,11 +11,11 @@ import com.d3games.engine.menu.MenuCreator;
 public class GameGUI extends JFrame {
 	private static final long serialVersionUID = 1L;
 
-	public GameGUI(File world) {
+	public GameGUI(URL world) {
 		this(world, false);
 	}
 
-	public GameGUI(File world, boolean skipTitleScreen) {
+	public GameGUI(URL world, boolean skipTitleScreen) {
 		MapCreator.getInstance();
 		MenuCreator.getInstance();
 		try {

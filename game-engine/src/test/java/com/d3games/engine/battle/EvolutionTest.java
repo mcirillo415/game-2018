@@ -70,16 +70,18 @@ public class EvolutionTest {
 	}
 
 	@Test
-	public void winningMessageAnnouncesTheEvolution() {
+	public void winningRecordsTheEvolutionForTheUiToShow() {
 		GameManager.getInstance().reset();
 		try {
 			Combatant dog = angryDog(4);
 			dog.setExperience(dog.getExperienceToNextLevel() - 1);
 			GameManager.getInstance().setParty(new Party(dog));
-			GameManager.getInstance().setBattle(
-					new Battle(GameManager.getInstance().getParty(), new Combatant("E", 1, 1, 0)));
+			Battle battle = new Battle(GameManager.getInstance().getParty(), new Combatant("E", 1, 1, 0));
+			GameManager.getInstance().setBattle(battle);
 			String message = new AttackMoveItem(Moves.BITE).trigger().getMessage();
-			assertTrue(message, message.contains("Angry Dog evolved into Hellhound! Learned Flame Bite!"));
+			assertTrue(message, message.contains("Learned Flame Bite!"));
+			assertTrue(battle.getGrowths().get(0).isEvolved());
+			assertEquals("Angry Dog", battle.getGrowths().get(0).getNameBefore());
 		} finally {
 			GameManager.getInstance().reset();
 		}

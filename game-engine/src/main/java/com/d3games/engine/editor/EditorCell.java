@@ -6,7 +6,7 @@ public class EditorCell {
 	}
 
 	public enum CharacterType {
-		NONE, NPC, SHOP, DIALOGUE, HEALER, PLAYER_START
+		NONE, NPC, SHOP, DIALOGUE, HEALER, QUEST, PLAYER_START
 	}
 
 	public enum LockType {
@@ -15,6 +15,7 @@ public class EditorCell {
 
 	private GroundType groundType = GroundType.EMPTY;
 	private String style;
+	private String hiddenItem;
 	private double encounterChance = 1.0;
 
 	private String pickupKind;
@@ -40,6 +41,7 @@ public class EditorCell {
 	public void setGroundType(GroundType groundType) {
 		this.groundType = groundType;
 		style = null;
+		hiddenItem = null;
 	}
 
 	/** The tile's picture, or null for the ground type's default. Changing the ground type clears it. */
@@ -49,6 +51,15 @@ public class EditorCell {
 
 	public void setStyle(String style) {
 		this.style = style;
+	}
+
+	/** What is hidden here, written as in the room file ("POTION,1"), or null. */
+	public String getHiddenItem() {
+		return hiddenItem;
+	}
+
+	public void setHiddenItem(String hiddenItem) {
+		this.hiddenItem = hiddenItem;
 	}
 
 	/** For wild grass: the chance of a battle on each step. */
@@ -156,6 +167,7 @@ public class EditorCell {
 		this.npcInitiatesBattle = npcInitiatesBattle;
 	}
 
+	/** What a dialogue NPC says; for a quest NPC, its whole quest as written in the room file. */
 	public String getDialogueText() {
 		return dialogueText;
 	}

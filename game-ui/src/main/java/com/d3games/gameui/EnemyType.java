@@ -70,6 +70,14 @@ public enum EnemyType {
 		return combatant;
 	}
 
+	/** This species met at another level than its usual one, with stats to match. */
+	public Combatant newCombatant(int atLevel) {
+		Combatant combatant = Combatant.atLevel(displayName, maximumHealth, attackPower, defense, level, atLevel);
+		combatant.setElementType(elementType);
+		combatant.resetMovesToLearnset();
+		return combatant;
+	}
+
 	public String getImagePath() {
 		return imagePath;
 	}

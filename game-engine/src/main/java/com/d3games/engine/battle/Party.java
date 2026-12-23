@@ -33,6 +33,23 @@ public class Party {
 		members.add(Objects.requireNonNull(member, "Cannot add a null combatant"));
 	}
 
+	/** Whether the party could still battle without this member. */
+	public boolean canRemove(Combatant member) {
+		for (Combatant other : members)
+			if (other != member && !other.isFainted())
+				return members.contains(member);
+		return false;
+	}
+
+	/** Takes a member out. If they were the lead, the first member able to battle takes over. */
+	public void remove(Combatant member) {
+		if (!canRemove(member))
+			throw new IllegalArgumentException("The party can't do without that combatant");
+		Combatant lead = getActive() == member ? nextAlive(member) : getActive();
+		members.remove(member);
+		activeIndex = members.indexOf(lead);
+	}
+
 	public void setActive(Combatant member) {
 		int index = members.indexOf(member);
 		if (index < 0)
@@ -67,8 +84,11 @@ public class Party {
 		return null;
 	}
 
+	/** Restores everyone to full health and cures poison, burn and paralysis. */
 	public void healAll() {
-		for (Combatant member : members)
+		for (Combatant member : members) {
 			member.heal(member.getMaximumHealth());
+			member.setStatus(StatusEffect.NONE);
+		}
 	}
 }

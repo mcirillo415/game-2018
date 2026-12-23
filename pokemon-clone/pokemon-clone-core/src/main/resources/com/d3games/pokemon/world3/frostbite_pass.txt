@@ -77,6 +77,7 @@ o,5,3,5
 t,5,3,5,water
 s,5,3,6
 s,5,3,7
+q,5,3,7,Hellhound,1,CURRENCY,60,Brr! I heard an Angry Dog can grow into a blazing Hellhound. Show me one and I'll pay you well!
 s,5,3,8
 w,5,3,9,0.15
 w,5,3,10,0.15

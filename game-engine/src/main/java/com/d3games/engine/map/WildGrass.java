@@ -25,9 +25,4 @@ public class WildGrass extends Space {
 			GameManager.getInstance().triggerBattle();
 		return target;
 	}
-
-	@Override
-	public String toFile() {
-		return "w" + map.getId() + xLoc + yLoc;
-	}
 }

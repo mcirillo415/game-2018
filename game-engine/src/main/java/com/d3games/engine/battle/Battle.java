@@ -1,7 +1,10 @@
 package com.d3games.engine.battle;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -21,6 +24,7 @@ public class Battle {
 	private MoveSelector enemyMoveSelector = new RandomMoveSelector();
 	private Move lastEnemyMove;
 	private String lastEnemyMoveEffect = "";
+	private final List<Growth> growths = new ArrayList<Growth>();
 	private boolean lastEnemyActionSkippedByParalysis;
 	/** Raised and lowered stats. Kept here, not on the combatants, so they end with the battle. */
 	private final Map<Combatant, Map<Stat, Integer>> statStages = new HashMap<Combatant, Map<Stat, Integer>>();
@@ -59,10 +63,6 @@ public class Battle {
 
 	public Combatant getEnemy() {
 		return enemy;
-	}
-
-	public Combatant getCurrentTurn() {
-		return currentTurn;
 	}
 
 	public void setEnemyMoveSelector(MoveSelector enemyMoveSelector) {
@@ -129,6 +129,16 @@ public class Battle {
 		return effect;
 	}
 
+	/** What each party member who can still battle gets for a win without having fought. */
+	public int getSharedExperience() {
+		return enemy.getExperienceReward() / 2;
+	}
+
+	/** Everyone who leveled up from winning, the member who fought first. */
+	public List<Growth> getGrowths() {
+		return Collections.unmodifiableList(growths);
+	}
+
 	/** How much a raised or lowered stat currently scales by; 1.0 when unchanged. */
 	public double getStatMultiplier(Combatant combatant, Stat stat) {
 		int stage = getStatStage(combatant, stat);
@@ -171,10 +181,10 @@ public class Battle {
 
 		if (isActive() && party.getActive() == player) {
 			int statusDamage = player.applyStatusDamage();
-			if (statusDamage > 0) {
+			if (statusDamage > 0)
 				System.out.printf("%s is hurt by its %s!%n", player.getName(), player.getStatus());
-				resolvePlayerOutcome(player);
-			}
+			// Checked even without damage here: recoil from the player's own move may have felled them.
+			resolvePlayerOutcome(player);
 		}
 	}
 
@@ -216,10 +226,17 @@ public class Battle {
 		state = BattleState.PLAYER_WON;
 		System.out.println("Player won the battle.");
 		int experienceReward = enemy.getExperienceReward();
-		int levelsGained = player.gainExperience(experienceReward);
 		System.out.printf("%s gained %d experience.%n", player.getName(), experienceReward);
-		if (levelsGained > 0)
-			System.out.printf("%s leveled up to level %d!%n", player.getName(), player.getLevel());
+		awardExperience(player, experienceReward);
+		for (Combatant member : party.getMembers())
+			if (member != player && !member.isFainted())
+				awardExperience(member, getSharedExperience());
+	}
+
+	private void awardExperience(Combatant member, int experience) {
+		Growth growth = Growth.award(member, experience);
+		if (growth != null)
+			growths.add(growth);
 	}
 
 	private void resolvePlayerOutcome(Combatant player) {

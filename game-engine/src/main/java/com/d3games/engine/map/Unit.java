@@ -1,6 +1,10 @@
 package com.d3games.engine.map;
 
+import com.d3games.engine.GameManager;
 import com.d3games.engine.InvalidMoveException;
+import com.d3games.engine.item.Reward;
+import com.d3games.engine.sound.SoundEffect;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public abstract class Unit {
 	protected GameMap map;
@@ -8,12 +12,9 @@ public abstract class Unit {
 	protected int yLoc;
 	private Player character;
 	private String style;
+	private Reward hiddenItem;
 
 	public Unit() {
-	}
-
-	protected String getBackgroundUrl() {
-		return "default.png";
 	}
 
 	public void setLocation(GameMap map, int x, int y) {
@@ -43,7 +44,24 @@ public abstract class Unit {
 		this.style = style;
 	}
 
-	public abstract String toFile();
+	/** Hides something here for the player to find by interacting with the tile. */
+	public void setHiddenItem(Reward hiddenItem) {
+		this.hiddenItem = hiddenItem;
+	}
+
+	/** Whether there is something hidden here that hasn't been found yet. */
+	public boolean hasHiddenItem() {
+		return hiddenItem != null && !GameManager.getInstance().isPickupCollected(map.getId(), xLoc, yLoc);
+	}
+
+	private String takeHiddenItem() {
+		if (!hasHiddenItem())
+			return "";
+		hiddenItem.give();
+		GameManager.getInstance().recordPickupCollected(map.getId(), xLoc, yLoc);
+		SoundPlayer.play(SoundEffect.ITEM_PICKUP);
+		return "You found " + hiddenItem.describe() + " hidden here!";
+	}
 
 	public Unit getAdjacent(Direction dir) throws InvalidMoveException {
 		switch (dir) {
@@ -91,6 +109,6 @@ public abstract class Unit {
 	public String prompt() {
 		if (character != null)
 			return character.prompt();
-		return "";
+		return (WorldObject.interact(this) + " " + takeHiddenItem()).trim();
 	}
 }

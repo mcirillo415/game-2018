@@ -1,5 +1,6 @@
 package com.d3games.gameui;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -8,9 +9,11 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
+import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Toolkit;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,6 +24,7 @@ import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Evolution;
+import com.d3games.engine.battle.Growth;
 import com.d3games.engine.battle.Learnset;
 import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.StatusEffect;
@@ -158,6 +162,8 @@ public class GameScreen extends JPanel {
 			} else if (gameMode == GameMode.BATTLE) {
 				paintBattleScene(g2d, player, controller.getBattle(), controller.getEnemyType(), now);
 				paintBattleBottom(g2d, controller.getActiveMenu(), controller.getBattle());
+			} else if (gameMode == GameMode.EVOLUTION) {
+				paintEvolution(g2d, player, now);
 			} else if (gameMode == GameMode.GAME_OVER) {
 				paintEndScreen(g2d, player, now, "GAME OVER", new Color(240, 80, 70),
 						"Your party will be healed.");
@@ -235,6 +241,12 @@ public class GameScreen extends JPanel {
 		if (message != null) {
 			g2d.setFont(Ui.BODY);
 			Ui.wrappedText(g2d, message, SCENE_X + 16, y + 26, width - 32, BOTTOM_H - 20);
+			if (controller.hasMoreToShow()) {
+				String more = keys.keyName(GameAction.CONFIRM) + " ▶";
+				g2d.setFont(Ui.SMALL);
+				Ui.shadowedText(g2d, more, SCENE_X + width - 16 - g2d.getFontMetrics().stringWidth(more),
+						y + BOTTOM_H - 12, Ui.ACCENT);
+			}
 		} else {
 			g2d.setFont(Ui.BODY);
 			g2d.setColor(Ui.TEXT_DIM);
@@ -243,7 +255,7 @@ public class GameScreen extends JPanel {
 	}
 
 	private String worldHint() {
-		return arrowsHint() + " Move   " + keys.keyName(GameAction.CONFIRM) + " Talk   "
+		return arrowsHint() + " Move   " + keys.keyName(GameAction.CONFIRM) + " Interact   "
 				+ keys.keyName(GameAction.MENU) + " Menu";
 	}
 
@@ -676,6 +688,50 @@ public class GameScreen extends JPanel {
 			effects.add(Math.round(move.getEvadeChance() * 100) + "% chance to dodge back");
 		for (int i = 0; i < effects.size() && i < 4; i++)
 			Ui.shadowedText(g2d, effects.get(i), x, y + 22 + i * Ui.LINE_HEIGHT, Ui.TEXT_DIM);
+	}
+
+	// ---------------------------------------------------------------- evolution
+
+	/** The old form flickers faster and faster into the new one, which then appears in a flash. */
+	private void paintEvolution(Graphics2D g2d, Player player, long now) {
+		Growth growth = controller.getEvolution();
+		int centerX = SCENE_X + SCENE_W / 2;
+		int centerY = SCENE_Y + SCENE_H / 2;
+		int size = 3 * TILE;
+		long elapsed = now - controller.getEvolutionStartMillis();
+		boolean revealed = controller.isEvolutionRevealed();
+		double progress = revealed ? 1 : Math.min(1, elapsed / (double) GameController.EVOLUTION_REVEAL_MILLIS);
+
+		g2d.setPaint(new RadialGradientPaint(centerX, centerY, SCENE_W * 0.6f, new float[] { 0, 1 },
+				new Color[] { new Color(110, 130, 220), new Color(18, 16, 44) }));
+		g2d.fillRect(SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+		Ui.groundShadow(g2d, centerX, centerY + size / 2 - 4, 120, 22);
+
+		boolean showNew = revealed || (int) (progress * progress * 16) % 2 == 1;
+		EnemyType species = EnemyType.fromDisplayName(showNew ? growth.getMember().getName() : growth.getNameBefore());
+		Image image = species != null ? ImageResources.getBattleEnemyImage(species)
+				: portraitOf(growth.getMember(), player, Direction.DOWN);
+		g2d.drawImage(image, centerX - size / 2, centerY - size / 2, size, size, this);
+		double whiteness = revealed ? 1 - (elapsed - GameController.EVOLUTION_REVEAL_MILLIS) / 500.0
+				: Math.min(1, progress * 4);
+		if (whiteness > 0)
+			g2d.drawImage(whiteSilhouette(image, Math.min(1, whiteness)), centerX - size / 2, centerY - size / 2,
+					size, size, this);
+		Ui.frame(g2d, SCENE_X, SCENE_Y, SCENE_W, SCENE_H);
+		paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, "");
+	}
+
+	private static Image whiteSilhouette(Image image, double opacity) {
+		int w = image.getWidth(null);
+		int h = image.getHeight(null);
+		BufferedImage silhouette = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = silhouette.createGraphics();
+		g.drawImage(image, 0, 0, null);
+		g.setComposite(AlphaComposite.SrcIn);
+		g.setColor(new Color(255, 255, 255, (int) Math.round(255 * opacity)));
+		g.fillRect(0, 0, w, h);
+		g.dispose();
+		return silhouette;
 	}
 
 	// ---------------------------------------------------------------- end screens

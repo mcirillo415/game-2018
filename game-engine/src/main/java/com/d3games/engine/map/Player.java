@@ -18,10 +18,6 @@ public class Player {
 		return gaze;
 	}
 
-	public String toFile() {
-		return "p" + pos.getMap().getId() + pos.getX() + pos.getY();
-	}
-
 	public GameMap getMap() {
 		return pos.getMap();
 	}

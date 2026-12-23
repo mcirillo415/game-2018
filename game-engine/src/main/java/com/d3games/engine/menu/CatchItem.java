@@ -2,7 +2,6 @@ package com.d3games.engine.menu;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
-import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Party;
 import com.d3games.engine.item.ItemType;
@@ -26,9 +25,6 @@ public class CatchItem implements MenuItem {
 			return MenuResult.message("You're out of Pokeballs!");
 
 		Party party = GameManager.getInstance().getParty();
-		if (party.isFull())
-			return MenuResult.message("Your party is full! Make room before catching more creatures.");
-
 		GameManager.getInstance().getInventory().use(ItemType.POKEBALL);
 		Combatant enemy = battle.getEnemy();
 		double hpFraction = enemy.getHealth() / (double) enemy.getMaximumHealth();
@@ -36,29 +32,17 @@ public class CatchItem implements MenuItem {
 
 		if (Math.random() < catchChance) {
 			battle.catchEnemy();
-			party.add(new Combatant(enemy));
+			boolean toStorage = party.isFull();
+			if (toStorage)
+				GameManager.getInstance().getStorage().add(new Combatant(enemy));
+			else
+				party.add(new Combatant(enemy));
 			SoundPlayer.play(SoundEffect.CATCH_SUCCESS);
-			return MenuResult.message("Gotcha! " + enemy.getName() + " was caught!");
+			return MenuResult.message("Gotcha! " + enemy.getName() + " was caught!"
+					+ (toStorage ? " Your party is full, so it was sent to the storage box." : ""));
 		}
 		SoundPlayer.play(SoundEffect.CATCH_FAIL);
 
-		Combatant playerBeforeCounter = battle.getPlayer();
-		battle.endTurn();
-		battle.enemyAttack();
-		if (battle.isActive())
-			battle.endTurn();
-
-		StringBuilder resultMessage = new StringBuilder(
-				"The Pokeball missed! " + enemy.getName() + " broke free!");
-		resultMessage.append(battle.describeLastEnemyAction());
-		if (battle.getState() == BattleState.PLAYER_LOST) {
-			resultMessage.append(" ").append(playerBeforeCounter.getName()).append(" was defeated!");
-			SoundPlayer.play(SoundEffect.GAME_OVER);
-		} else if (battle.isActive() && battle.getPlayer() != playerBeforeCounter) {
-			resultMessage.append(" ").append(playerBeforeCounter.getName()).append(" fainted! ")
-					.append(battle.getPlayer().getName()).append(" was sent out!");
-			SoundPlayer.play(SoundEffect.FAINT);
-		}
-		return MenuResult.message(resultMessage.toString());
+		return MenuResult.message("The Pokeball missed! " + enemy.getName() + " broke free!" + EnemyTurn.take(battle));
 	}
 }

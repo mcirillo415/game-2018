@@ -7,13 +7,6 @@ grass about 2-3 monsters of its own. There are 5 today, all dogs: 2 Normal, 1 Fi
 
 If 15 is too many to start with, make the ones marked **first**: 6 monsters, with something new in 6 areas.
 
-### Do this before adding many
-
-- [ ] Choose wild monsters by area. `EnemyType.random()` picks from every species everywhere, so a
-      level 8 bear could appear in the first patch of grass.
-- [ ] Give each area a level range. Every species currently appears at one fixed level.
-      Raising the level must also raise the stats (+10 HP, +3 ATK, +1 DEF per level).
-
 ### Monsters to make
 
 Names, levels and stats are starting suggestions. Stats are HP / ATK / DEF at the listed level.
@@ -41,6 +34,7 @@ Names, levels and stats are starting suggestions. Stats are HP / ATK / DEF at th
 - [ ] A 50x50 PNG in `game-ui/src/main/resources/com/d3games/gameui/characters/enemies/`,
       with a white or transparent background. The game fails to start if the file is missing.
 - [ ] An entry in `EnemyType.java`: name, HP, ATK, DEF, level, image path, type.
+- [ ] A place in `WildArea.java`, which lists the species and levels for each room with tall grass.
 - [ ] A learnset in `Learnset.java`, under exactly the same name. Without one it only knows Tackle.
       Start with 2 moves at level 1, then add 5-6 more by about level 9, including
       at least one status move and one strong move.
@@ -81,7 +75,8 @@ The evolved dogs use placeholder sprites (recolored, with horns). Replace each P
 
 ### Later ideas
 
-- [ ] An evolution scene showing the old and new form. For now it is only a message after the battle.
+- [ ] Remove the B key battle. It is only there for testing.
+- [ ] Let the map editor add hidden items and quest villagers. It keeps the ones in the room files, but can't create them.
 - [ ] One rare monster with a low encounter chance
 - [ ] Give the trainers some of the new monsters' looks (they all use the dog sprites now)
 - [ ] An Electric type. Static Dog's shock moves count as Normal today.

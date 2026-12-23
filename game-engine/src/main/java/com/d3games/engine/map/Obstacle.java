@@ -9,17 +9,7 @@ public class Obstacle extends Unit{
 	}
 	
 	@Override
-	protected String getBackgroundUrl() {
-		return "brick.png";
-	}
-	
-	@Override
 	public Unit approach() {
 		throw new InvalidMoveException();
-	}
-	
-	@Override
-	public String toFile() {
-		return "o"+map.getId()+xLoc+yLoc;
 	}
 }

@@ -2,7 +2,7 @@ package com.d3games.engine.editor;
 
 public class EditorRoom {
 	private final int id;
-	private String name;
+	private final String name;
 	private String theme;
 	private final int width;
 	private final int height;
@@ -25,10 +25,6 @@ public class EditorRoom {
 
 	public String getName() {
 		return name;
-	}
-
-	public void setName(String name) {
-		this.name = name;
 	}
 
 	public String getTheme() {

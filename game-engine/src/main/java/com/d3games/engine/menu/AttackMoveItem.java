@@ -1,11 +1,10 @@
 package com.d3games.engine.menu;
 
-import java.util.List;
-
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.battle.Growth;
 import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.Stat;
 import com.d3games.engine.battle.StatusEffect;
@@ -30,9 +29,6 @@ public class AttackMoveItem implements MenuItem {
 
 		Combatant player = battle.getPlayer();
 		Combatant enemy = battle.getEnemy();
-		int levelBeforeAttack = player.getLevel();
-		String nameBeforeAttack = player.getName();
-		int knownMovesBeforeAttack = player.getKnownMoves().size();
 		StatusEffect enemyStatusBefore = enemy.getStatus();
 
 		boolean paralyzed = battle.rollParalysisSkip(player);
@@ -79,16 +75,12 @@ public class AttackMoveItem implements MenuItem {
 			}
 		}
 
-		boolean evaded = false;
-		Combatant activeBeforeCounter = battle.isActive() ? battle.getPlayer() : null;
-		if (battle.isActive()) {
-			battle.endTurn();
-			evaded = !paralyzed && move.getEvadeChance() > 0 && Math.random() < move.getEvadeChance();
-			if (!evaded)
-				battle.enemyAttack();
-			if (battle.isActive())
-				battle.endTurn();
-		}
+		boolean evaded = battle.isActive() && !paralyzed && Math.random() < move.getEvadeChance();
+		String enemyTurn = "";
+		if (evaded)
+			EnemyTurn.skip(battle);
+		else
+			enemyTurn = EnemyTurn.take(battle);
 
 		StringBuilder resultMessage = new StringBuilder();
 		if (paralyzed) {
@@ -109,11 +101,12 @@ public class AttackMoveItem implements MenuItem {
 		}
 		if (evaded)
 			resultMessage.append(" You dodged the counterattack!");
-		else if (activeBeforeCounter != null)
-			resultMessage.append(battle.describeLastEnemyAction());
+		resultMessage.append(enemyTurn);
 		if (enemyDefeated) {
 			resultMessage.append(" ").append(enemy.getName()).append(" fainted! You gained ")
 					.append(enemy.getExperienceReward()).append(" EXP.");
+			if (battle.getParty().getMembers().stream().anyMatch(member -> member != player && !member.isFainted()))
+				resultMessage.append(" Your party gained ").append(battle.getSharedExperience()).append(" each.");
 			if (!battle.isEscapable()) {
 				int currencyReward = enemy.getCurrencyReward();
 				GameManager.getInstance().getWallet().add(currencyReward);
@@ -121,28 +114,13 @@ public class AttackMoveItem implements MenuItem {
 				if (battle.getSourceNpc() != null)
 					GameManager.getInstance().recordNpcDefeated(battle.getSourceNpc());
 			}
-			if (player.getLevel() > levelBeforeAttack) {
-				resultMessage.append(" Leveled up to level ").append(player.getLevel()).append("!");
-				boolean evolved = !player.getName().equals(nameBeforeAttack);
-				SoundPlayer.play(evolved ? SoundEffect.EVOLVE : SoundEffect.LEVEL_UP);
-				if (evolved)
-					resultMessage.append(" ").append(nameBeforeAttack).append(" evolved into ")
-							.append(player.getName()).append("!");
-				List<Move> known = player.getKnownMoves();
-				for (Move learned : known.subList(knownMovesBeforeAttack, known.size())) {
-					resultMessage.append(" Learned ").append(learned.getName()).append("!");
-					if (!player.getMoves().contains(learned))
-						resultMessage.append(" Assign it from the Party menu.");
-				}
+			for (Growth growth : battle.getGrowths()) {
+				// Anyone else's growth is reported afterwards, one message at a time.
+				if (growth.getMember() == player)
+					resultMessage.append(" ").append(growth.describe());
 			}
-		}
-		if (battle.getState() == BattleState.PLAYER_LOST) {
-			resultMessage.append(" ").append(activeBeforeCounter.getName()).append(" was defeated!");
-			SoundPlayer.play(SoundEffect.GAME_OVER);
-		} else if (activeBeforeCounter != null && battle.isActive() && battle.getPlayer() != activeBeforeCounter) {
-			resultMessage.append(" ").append(activeBeforeCounter.getName()).append(" fainted! ")
-					.append(battle.getPlayer().getName()).append(" was sent out!");
-			SoundPlayer.play(SoundEffect.FAINT);
+			if (!battle.getGrowths().isEmpty())
+				SoundPlayer.play(SoundEffect.LEVEL_UP);
 		}
 		return MenuResult.message(resultMessage.toString());
 	}

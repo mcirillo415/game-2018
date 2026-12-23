@@ -1,14 +1,12 @@
 package com.d3games.pokemon;
 
-import java.io.File;
-
 import com.d3games.gameui.GameGUI;
 
 public class Main {
 
 	public static void main(String[] args) {
 		boolean skipTitleScreen = shouldSkipTitleScreen(args);
-		new GameGUI(new File(Main.class.getResource("world3/manifest.txt").getFile()), skipTitleScreen);
+		new GameGUI(Main.class.getResource("world3/manifest.txt"), skipTitleScreen);
 	}
 
 	private static boolean shouldSkipTitleScreen(String[] args) {
