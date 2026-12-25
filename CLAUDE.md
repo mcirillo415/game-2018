@@ -19,7 +19,7 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 
 Dependencies go one way: `pokemon-clone-core` -> `game-ui` -> `game-engine` -> `game-toolkit`.
 
-- `game-toolkit`: pieces with no knowledge of this game: menus, key bindings, sound, sprites, `Ui` drawing helpers
+- `game-toolkit`: pieces with no knowledge of this game: menus, key bindings and held keys, sound, sprites, `Ui` drawing helpers, and `GameCanvas` (the scaled window and frame timer). `FixedTimestep` is for games that need even update steps; this one doesn't use it
 - `game-engine`: the rules: maps, battles, items, saving, and the game's menus. No drawing
 - `game-ui`: `GameScreen` only paints; `GameController` handles keys and owns the session (mode, menu, battle, message). Also `TileArt`, `ImageResources`, `EnemyType`, `TrainerType`, `WildArea` and the map editor
 - `pokemon-clone-core`: `Main` and the room files
@@ -30,7 +30,7 @@ Dependencies go one way: `pokemon-clone-core` -> `game-ui` -> `game-engine` -> `
 - `GameManager` is a singleton holding all session state. Tests call `reset()` before and after
 - Game code asks the UI for things through `GameManager.triggerBattle()`, `triggerMenu()` and `triggerMessage()`. `GameController` picks them up after a step or an interaction
 - `MenuItem.trigger()` returns a `MenuResult`: open a menu, show a message, close, or nothing
-- `GameScreen` runs an animation timer that calls `GameController.tick()`, which finishes slides and keeps the player walking while a key is held
+- `GameScreen` is a `GameCanvas`, whose frame timer calls `GameController.tick()`, which finishes slides and keeps the player walking while a key is held
 - Everything is drawn on a fixed logical canvas that is scaled to the window. The map view is 9x7 tiles, centered on the player
 - Blocked moves throw `InvalidMoveException`. A message other than "Invalid Move" is shown to the player
 - Branch on `GameAction`, never on raw key codes. Defaults are in `GameAction`, overridden by `keybindings.properties`

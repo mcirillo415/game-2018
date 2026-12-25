@@ -31,6 +31,7 @@ import com.d3games.engine.menu.InventoryMenu;
 import com.d3games.engine.menu.PartyMenu;
 import com.d3games.engine.menu.ReviveMenu;
 import com.d3games.engine.sound.SoundEffect;
+import com.d3games.toolkit.input.HeldKeys;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.menu.Menu;
 import com.d3games.toolkit.menu.MenuResult;
@@ -41,6 +42,7 @@ public class GameController extends KeyAdapter {
 	private final KeyBindings<GameAction> keyBindings = KeyBindings.load(GameAction.values(),
 			GameController.class.getResource("keybindings.properties"));
 
+	private final HeldKeys<GameAction> heldKeys = new HeldKeys<>(keyBindings);
 	private Menu activeMenu;
 	private Battle battle;
 	private EnemyType enemyType = EnemyType.ANGRY_DOG;
@@ -66,8 +68,6 @@ public class GameController extends KeyAdapter {
 	private Direction slideDirection;
 	/** The speed the current slide, or else the last one, was started at. */
 	private MoveSpeed slideSpeed = MoveSpeed.WALK;
-	private boolean runHeld;
-	private boolean bikeKeyDown;
 	private boolean bikeOut;
 	private long slideStartMillis;
 	/** How many tiles the slide covers: 1 for a step, 2 for hopping over a ledge. */
@@ -140,14 +140,10 @@ public class GameController extends KeyAdapter {
 	@Override
 	public void keyPressed(KeyEvent e) {
 		GameAction action = keyBindings.resolve(e.getKeyCode());
-		if (action == GameAction.RUN) {
-			runHeld = true; // only changes how the next step is taken, so messages stay up
-			return;
-		}
-		boolean bikeKeyRepeated = action == GameAction.BIKE && bikeKeyDown;
-		if (action == GameAction.BIKE)
-			bikeKeyDown = true;
-		if (bikeKeyRepeated)
+		boolean newPress = heldKeys.press(e.getKeyCode());
+		if (action == GameAction.RUN)
+			return; // only changes how the next step is taken, so messages stay up
+		if (action == GameAction.BIKE && !newPress)
 			return;
 		long now = System.currentTimeMillis();
 		if (gameMode == GameMode.EVOLUTION || !followUps.isEmpty()) {
@@ -306,21 +302,17 @@ public class GameController extends KeyAdapter {
 
 	@Override
 	public void keyReleased(KeyEvent e) {
+		heldKeys.release(e.getKeyCode());
 		GameAction action = keyBindings.resolve(e.getKeyCode());
-		if (action == GameAction.RUN)
-			runHeld = false;
-		else if (action == GameAction.BIKE)
-			bikeKeyDown = false;
 		Direction released = toDirection(action);
-		if (released != null && released == heldDirection)
+		if (released != null && released == heldDirection && !heldKeys.isHeld(action))
 			heldDirection = null;
 	}
 
 	/** Forgets every held key, for when the window loses focus and their releases won't be seen. */
 	public void releaseAllKeys() {
 		heldDirection = null;
-		runHeld = false;
-		bikeKeyDown = false;
+		heldKeys.releaseAll();
 	}
 
 	/**
@@ -389,7 +381,7 @@ public class GameController extends KeyAdapter {
 			return MoveSpeed.WALK;
 		if (isRiding())
 			return MoveSpeed.BIKE;
-		return runHeld ? MoveSpeed.RUN : MoveSpeed.WALK;
+		return heldKeys.isHeld(GameAction.RUN) ? MoveSpeed.RUN : MoveSpeed.WALK;
 	}
 
 	public Direction getSlideDirection() {

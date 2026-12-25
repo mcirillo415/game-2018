@@ -3,13 +3,12 @@ package com.d3games.gameui;
 import java.io.IOException;
 import java.net.URL;
 
-import javax.swing.JFrame;
-
 import com.d3games.engine.map.MapCreator;
 import com.d3games.engine.menu.MenuCreator;
+import com.d3games.toolkit.ui.GameWindow;
 
-public class GameGUI extends JFrame {
-	private static final long serialVersionUID = 1L;
+/** Loads the world and opens the game window. */
+public class GameGUI {
 
 	public GameGUI(URL world) {
 		this(world, false);
@@ -22,13 +21,7 @@ public class GameGUI extends JFrame {
 			MapCreator.getInstance().generateWorld(world);
 			MenuCreator.getInstance().generateMenu();
 			MenuCreator.getInstance().generateBattleMenu();
-			add(new GameScreen(skipTitleScreen));
-			setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-			setTitle(GameScreen.GAME_TITLE);
-			setResizable(true);
-			pack();
-			setLocationRelativeTo(null);
-			setVisible(true);
+			GameWindow.open(GameScreen.GAME_TITLE, new GameScreen(skipTitleScreen));
 		} catch (IOException e) {
 			e.printStackTrace();
 		}

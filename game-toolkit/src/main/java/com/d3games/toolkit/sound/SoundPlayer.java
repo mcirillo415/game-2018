@@ -3,10 +3,12 @@ package com.d3games.toolkit.sound;
 import java.io.ByteArrayOutputStream;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.LineEvent;
 import javax.sound.sampled.LineUnavailableException;
 
 /** Synthesizes and plays simple square-wave sounds, so a game needs no audio files. */
@@ -16,6 +18,9 @@ public class SoundPlayer {
 	private static final AudioFormat FORMAT = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
 
 	private static final Map<Sound, byte[]> CACHE = new ConcurrentHashMap<Sound, byte[]>();
+
+	private static final int MAX_PLAYING = 16;
+	private static final SoundLimiter LIMITER = new SoundLimiter(MAX_PLAYING);
 
 	private static volatile boolean muted;
 
@@ -27,18 +32,52 @@ public class SoundPlayer {
 		SoundPlayer.muted = muted;
 	}
 
+	/**
+	 * Skips a sound that was last started less than this long ago, for games where the same thing
+	 * can happen many times at once. 0, the default, never skips.
+	 */
+	public static void setMinRepeatMillis(int minRepeatMillis) {
+		LIMITER.setMinRepeatMillis(minRepeatMillis);
+	}
+
+	/** Starts a sound and returns at once. Does nothing if too many are already playing. */
 	public static void play(Sound sound) {
-		if (muted)
+		if (muted || !LIMITER.tryStart(sound, System.currentTimeMillis()))
 			return;
+		AtomicBoolean finished = new AtomicBoolean();
+		Runnable finish = () -> {
+			if (finished.compareAndSet(false, true))
+				LIMITER.finished();
+		};
+		Clip clip = null;
+		boolean started = false;
 		try {
 			byte[] pcm = CACHE.computeIfAbsent(sound, SoundPlayer::synthesize);
-			Clip clip = AudioSystem.getClip();
+			clip = AudioSystem.getClip();
+			closeWhenDone(clip, finish);
 			clip.open(FORMAT, pcm, 0, pcm.length);
 			clip.start();
+			started = true;
 		} catch (LineUnavailableException | IllegalArgumentException ex) {
 			// No audio device available (or unsupported format on this system); sound is
 			// non-essential to gameplay, so fail silently rather than interrupting the game.
+		} finally {
+			if (!started) {
+				if (clip != null)
+					clip.close();
+				finish.run();
+			}
 		}
+	}
+
+	/** An open clip holds on to its audio line and thread until it is closed. */
+	private static void closeWhenDone(Clip clip, Runnable finish) {
+		clip.addLineListener(event -> {
+			if (event.getType() == LineEvent.Type.STOP) {
+				clip.close();
+				finish.run();
+			}
+		});
 	}
 
 	private static byte[] synthesize(Sound sound) {

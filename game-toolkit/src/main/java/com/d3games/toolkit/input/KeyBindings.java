@@ -4,17 +4,17 @@ import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
 
 /** Which key does what, for one game's set of actions. */
 public class KeyBindings<A extends BindableAction> {
-	private final Map<Integer, A> keyCodeToAction = new HashMap<>();
+	private final Map<Integer, A> keyCodeToAction = new LinkedHashMap<>();
 
 	/**
-	 * Binds every action to its key in a properties file, or to its default key where the file
-	 * doesn't set one. A null or unreadable file means all defaults.
+	 * Binds every action to its keys in a properties file (several are separated by commas), or to
+	 * its default where the file doesn't set any. A null or unreadable file means all defaults.
 	 */
 	public static <A extends BindableAction> KeyBindings<A> load(A[] actions, URL config) {
 		Properties properties = new Properties();
@@ -27,11 +27,16 @@ public class KeyBindings<A extends BindableAction> {
 		}
 		KeyBindings<A> bindings = new KeyBindings<>();
 		for (A action : actions)
-			bindings.bind(action, properties.getProperty(action.getConfigName(), action.getDefaultKey()));
+			for (String keyName : properties.getProperty(action.getConfigName(), action.getDefaultKey()).split(","))
+				bindings.bind(action, keyName);
 		return bindings;
 	}
 
-	/** @param keyName a KeyEvent.VK_* constant name without the prefix, e.g. "SPACE" */
+	/**
+	 * Adds a key for an action, keeping any it already has.
+	 *
+	 * @param keyName a KeyEvent.VK_* constant name without the prefix, e.g. "SPACE"
+	 */
 	public void bind(A action, String keyName) {
 		keyCodeToAction.put(resolveKeyCode(keyName), action);
 	}
@@ -41,7 +46,7 @@ public class KeyBindings<A extends BindableAction> {
 		return keyCodeToAction.get(keyCode);
 	}
 
-	/** The display name of the key bound to an action, for on-screen control hints. */
+	/** The display name of the first key bound to an action, for on-screen control hints. */
 	public String keyName(A action) {
 		for (Map.Entry<Integer, A> entry : keyCodeToAction.entrySet())
 			if (entry.getValue() == action)

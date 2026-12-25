@@ -67,7 +67,7 @@ The keys can be changed in `game-ui/src/main/resources/com/d3games/gameui/keybin
 
 | Folder | Contents |
 |---|---|
-| `game-toolkit` | Reusable menus, input, sound and drawing |
+| `game-toolkit` | Reusable game window and loop, menus, input, sound and drawing |
 | `game-engine` | Game rules: maps, battles, creatures, saving |
 | `game-ui` | The game window, artwork and map editor (`MapEditorMain`) |
 | `balance-lab` | A development tool that finds overpowered strategies in any turn-based game |

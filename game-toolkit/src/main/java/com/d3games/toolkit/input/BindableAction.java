@@ -6,7 +6,10 @@ public interface BindableAction {
 	/** The property that sets this action's key in a bindings file, e.g. "move.up". */
 	String getConfigName();
 
-	/** The key used when the file doesn't set one: a KeyEvent.VK_* name without the prefix. */
+	/**
+	 * The key used when the file doesn't set one: a KeyEvent.VK_* name without the prefix, or
+	 * several separated by commas.
+	 */
 	String getDefaultKey();
 
 }

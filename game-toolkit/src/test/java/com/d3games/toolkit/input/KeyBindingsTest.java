@@ -54,6 +54,15 @@ public class KeyBindingsTest {
 		assertEquals(Action.DUCK, keys.resolve(KeyEvent.VK_DOWN));
 	}
 
+	@Test
+	public void oneActionCanHaveSeveralKeysAndIsNamedAfterTheFirst() throws Exception {
+		KeyBindings<Action> keys = load("jump=W, UP,SPACE");
+		assertEquals(Action.JUMP, keys.resolve(KeyEvent.VK_W));
+		assertEquals(Action.JUMP, keys.resolve(KeyEvent.VK_UP));
+		assertEquals(Action.JUMP, keys.resolve(KeyEvent.VK_SPACE));
+		assertEquals(KeyEvent.getKeyText(KeyEvent.VK_W), keys.keyName(Action.JUMP));
+	}
+
 	@Test(expected = IllegalArgumentException.class)
 	public void unknownKeyNameIsRejected() throws Exception {
 		load("jump=NOT_A_KEY");

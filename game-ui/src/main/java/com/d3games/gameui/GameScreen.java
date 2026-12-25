@@ -2,25 +2,15 @@ package com.d3games.gameui;
 
 import java.awt.AlphaComposite;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.RadialGradientPaint;
-import java.awt.RenderingHints;
 import java.awt.Shape;
-import java.awt.Toolkit;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
-
-import javax.swing.JPanel;
-import javax.swing.Timer;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Battle;
@@ -43,14 +33,15 @@ import com.d3games.engine.menu.ComboPreview;
 import com.d3games.engine.menu.MovePreview;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.menu.Menu;
+import com.d3games.toolkit.ui.Fade;
+import com.d3games.toolkit.ui.GameCanvas;
 import com.d3games.toolkit.ui.Ui;
 
 /**
- * Draws the whole game onto a fixed logical canvas (LOGICAL_WIDTH x LOGICAL_HEIGHT), which is then
- * scaled to fit the window. Every position below is in logical pixels, so the layout never has to
- * care how big the window actually is.
+ * Draws the whole game onto a fixed logical canvas (LOGICAL_WIDTH x LOGICAL_HEIGHT), which
+ * {@link GameCanvas} scales to fit the window. Every position below is in logical pixels.
  */
-public class GameScreen extends JPanel {
+public class GameScreen extends GameCanvas {
 	private static final long serialVersionUID = 1L;
 
 	public static final String GAME_TITLE = "PokeClone Project";
@@ -70,7 +61,6 @@ public class GameScreen extends JPanel {
 	static final int LOGICAL_HEIGHT = BOTTOM_Y + BOTTOM_H + 14;
 	private static final int BATTLE_SPRITE = 2 * TILE;
 
-	private static final int ANIMATION_TICK_MS = 16;
 	private static final int WALK_ANIMATION_WINDOW_MS = 220;
 	private static final int WALK_BOB_PERIOD_MS = 140;
 	private static final int WALK_BOB_AMPLITUDE_PX = 2;
@@ -84,78 +74,37 @@ public class GameScreen extends JPanel {
 	private static final int HURT_FLASH_MS = 300;
 
 	private final GameController controller;
-	private final Timer animationTimer;
 	private final KeyBindings<GameAction> keys;
 
 	private GameMode previousMode;
 	private int previousMapId = -1;
 	private long previousTeleportMillis;
-	private long transitionStartMillis;
-	private int transitionDurationMillis;
-	private Color transitionColor = Color.BLACK;
+	private final Fade transition = new Fade();
 
 	public GameScreen() {
 		this(false);
 	}
 
 	public GameScreen(boolean skipTitleScreen) {
+		super(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 		controller = new GameController(this::repaint, skipTitleScreen);
 		keys = controller.getKeyBindings();
 		addKeyListener(controller);
-		setFocusable(true);
-		addFocusListener(new FocusAdapter() {
-			@Override
-			public void focusLost(FocusEvent e) {
-				controller.releaseAllKeys();
-			}
-		});
-		setBackground(Color.BLACK);
-		setDoubleBuffered(true);
-		animationTimer = new Timer(ANIMATION_TICK_MS, e -> {
-			controller.tick(System.currentTimeMillis());
-			repaint();
-		});
-		animationTimer.start();
-	}
-
-	/** Opens at the largest of a few comfortable zoom levels that still fits on the screen. */
-	@Override
-	public Dimension getPreferredSize() {
-		double scale = 1.0;
-		if (!GraphicsEnvironment.isHeadless()) {
-			Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
-			for (double candidate : new double[] { 2.0, 1.75, 1.5, 1.25 }) {
-				if (LOGICAL_HEIGHT * candidate <= screen.height * 0.85
-						&& LOGICAL_WIDTH * candidate <= screen.width * 0.9) {
-					scale = candidate;
-					break;
-				}
-			}
-		}
-		return new Dimension((int) (LOGICAL_WIDTH * scale), (int) (LOGICAL_HEIGHT * scale));
+		start();
 	}
 
 	@Override
-	public void paint(Graphics g) {
-		super.paint(g);
-		Graphics2D g2d = (Graphics2D) g.create();
-		double scale = Math.min(getWidth() / (double) LOGICAL_WIDTH, getHeight() / (double) LOGICAL_HEIGHT);
-		g2d.translate((getWidth() - LOGICAL_WIDTH * scale) / 2, (getHeight() - LOGICAL_HEIGHT * scale) / 2);
-		g2d.scale(scale, scale);
-		g2d.clipRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-		renderLogical(g2d, System.currentTimeMillis());
-		g2d.dispose();
-		Toolkit.getDefaultToolkit().sync();
+	protected void tick(long now) {
+		controller.tick(now);
 	}
 
-	/** Draws one frame at logical size; separate from paint so it can be rendered off-screen. */
-	void renderLogical(Graphics2D g2d, long now) {
-		g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-		g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-		g2d.setFont(Ui.BODY);
+	@Override
+	protected void onFocusLost() {
+		controller.releaseAllKeys();
+	}
 
+	@Override
+	protected void render(Graphics2D g2d, long now) {
 		g2d.setPaint(new GradientPaint(0, 0, new Color(16, 18, 34), 0, LOGICAL_HEIGHT, new Color(34, 26, 52)));
 		g2d.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -186,7 +135,7 @@ public class GameScreen extends JPanel {
 						"You are the Coast Champion!");
 			}
 		}
-		paintTransition(g2d, now);
+		transition.paint(g2d, now, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 	}
 
 	// ---------------------------------------------------------------- transitions
@@ -194,37 +143,21 @@ public class GameScreen extends JPanel {
 	private void updateTransition(GameMode mode, int mapId, long now) {
 		if (previousMode != null) {
 			if (previousMode == GameMode.TITLE && mode != GameMode.TITLE)
-				startTransition(now, Color.BLACK, 600);
+				transition.start(now, Color.BLACK, 600);
 			else if (mode == GameMode.BATTLE && previousMode == GameMode.WORLD_MAP)
-				startTransition(now, Color.WHITE, 500);
+				transition.start(now, Color.WHITE, 500);
 			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.BATTLE)
-				startTransition(now, Color.BLACK, 400);
+				transition.start(now, Color.BLACK, 400);
 			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.MENU && mapId != previousMapId)
-				startTransition(now, Color.BLACK, 1400); // a bus or train ride
+				transition.start(now, Color.BLACK, 1400); // a bus or train ride
 			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.WORLD_MAP && mapId != previousMapId)
-				startTransition(now, Color.BLACK, 350);
+				transition.start(now, Color.BLACK, 350);
 			if (controller.getTeleportedAtMillis() != previousTeleportMillis)
-				startTransition(now, new Color(190, 170, 255), 500);
+				transition.start(now, new Color(190, 170, 255), 500);
 		}
 		previousTeleportMillis = controller.getTeleportedAtMillis();
 		previousMode = mode;
 		previousMapId = mapId;
-	}
-
-	private void startTransition(long now, Color color, int durationMillis) {
-		transitionStartMillis = now;
-		transitionDurationMillis = durationMillis;
-		transitionColor = color;
-	}
-
-	private void paintTransition(Graphics2D g2d, long now) {
-		long elapsed = now - transitionStartMillis;
-		if (transitionDurationMillis <= 0 || elapsed >= transitionDurationMillis)
-			return;
-		double t = elapsed / (double) transitionDurationMillis;
-		int alpha = (int) Math.round(255 * (1 - t) * (1 - t));
-		g2d.setColor(new Color(transitionColor.getRed(), transitionColor.getGreen(), transitionColor.getBlue(), alpha));
-		g2d.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 	}
 
 	// ---------------------------------------------------------------- shared pieces
