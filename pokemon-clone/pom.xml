@@ -9,6 +9,8 @@
 	<name>Parent POM</name>
 	
 	<modules>
+		<module>pokemon-clone-engine</module>
+		<module>pokemon-clone-ui</module>
 		<module>pokemon-clone-core</module>
 		<module>pokemon-clone-balance</module>
 	</modules>

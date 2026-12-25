@@ -24,7 +24,7 @@ import com.d3games.engine.InvalidMoveException;
 /** Walks the real world the way a player would, to catch dead ends whenever its rooms are edited. */
 public class WorldReachabilityTest {
 	private static final File MANIFEST = new File(
-			"../pokemon-clone/pokemon-clone-core/src/main/resources/com/d3games/pokemon/world3/manifest.txt");
+			"../pokemon-clone-core/src/main/resources/com/d3games/pokemon/world3/manifest.txt");
 
 	private final GameManager game = GameManager.getInstance();
 

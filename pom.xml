@@ -11,8 +11,6 @@
 	<modules>
 		<module>balance-lab</module>
 		<module>game-toolkit</module>
-		<module>game-engine</module>
-		<module>game-ui</module>
 		<module>pokemon-clone</module>
 	</modules>
 

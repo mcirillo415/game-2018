@@ -44,8 +44,8 @@
 
 	<dependencies>
 		<dependency>
-			<groupId>com.d3games.game-ui</groupId>
-			<artifactId>game-ui</artifactId>
+			<groupId>com.d3games.pokemon</groupId>
+			<artifactId>pokemon-clone-ui</artifactId>
 			<version>0.0.1-SNAPSHOT</version>
 		</dependency>
 	</dependencies>

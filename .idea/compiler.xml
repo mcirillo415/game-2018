@@ -7,8 +7,8 @@
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <module name="pokemon-clone-core" />
-        <module name="game-ui" />
-        <module name="game-engine" />
+        <module name="pokemon-clone-ui" />
+        <module name="pokemon-clone-engine" />
       </profile>
     </annotationProcessing>
   </component>

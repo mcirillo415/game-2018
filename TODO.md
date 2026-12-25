@@ -8,7 +8,7 @@ the game with **placeholder art**, and so are all 20 evolved forms.
 ### Placeholder art to replace
 
 Tick a row once both its pictures are done. Draw over the PNG in
-`game-ui/src/main/resources/com/d3games/gameui/characters/enemies/`, keeping the file name, size (50x50)
+`pokemon-clone/pokemon-clone-ui/src/main/resources/com/d3games/gameui/characters/enemies/`, keeping the file name, size (50x50)
 and a white or transparent background. Stats are HP / ATK / DEF at the listed level.
 The area is where each is first met; most also live on the coast.
 
@@ -32,7 +32,7 @@ The area is where each is first met; most also live on the coast.
 
 ### Adding another monster
 
-- A 50x50 PNG in `game-ui/src/main/resources/com/d3games/gameui/characters/enemies/`,
+- A 50x50 PNG in `pokemon-clone/pokemon-clone-ui/src/main/resources/com/d3games/gameui/characters/enemies/`,
   with a white or transparent background. The game fails to start if the file is missing.
 - An entry in `EnemyType.java`: name, HP, ATK, DEF, level, image path, type.
 - A place in `WildArea.java`, which lists the species and levels for each room with tall grass.

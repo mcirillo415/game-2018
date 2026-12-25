@@ -17,11 +17,13 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 
 ## Modules
 
-Dependencies go one way: `pokemon-clone-core` -> `game-ui` -> `game-engine` -> `game-toolkit`.
+Dependencies go one way: `pokemon-clone-core` -> `pokemon-clone-ui` -> `pokemon-clone-engine` -> `game-toolkit`.
+`game-toolkit` and `balance-lab` are shared and sit at the top level; everything that is only PokeClone's is under `pokemon-clone/`.
+Another game gets its own top-level module that depends on `game-toolkit`, never on a `pokemon-clone` module.
 
 - `game-toolkit`: pieces with no knowledge of this game: menus, key bindings and held keys, sound, sprites, `Ui` drawing helpers, and `GameCanvas` (the scaled window and frame timer). `FixedTimestep` is for games that need even update steps; this one doesn't use it
-- `game-engine`: the rules: maps, battles, items, saving, and the game's menus. No drawing
-- `game-ui`: `GameScreen` only paints; `GameController` handles keys and owns the session (mode, menu, battle, message). Also `TileArt`, `ImageResources`, `EnemyType`, `TrainerType`, `WildArea` and the map editor
+- `pokemon-clone-engine`: the rules: maps, battles, items, saving, and the game's menus. No drawing
+- `pokemon-clone-ui`: `GameScreen` only paints; `GameController` handles keys and owns the session (mode, menu, battle, message). Also `TileArt`, `ImageResources`, `EnemyType`, `TrainerType`, `WildArea` and the map editor
 - `pokemon-clone-core`: `Main` and the room files
 - `balance-lab`: development tool that depends on nothing. `pokemon-clone-balance` runs it on this game. The game must never depend on either
 
@@ -46,7 +48,7 @@ m,<mapId>,<width>,<height>[,<theme>]  # Create map; theme sets the ground: grass
 s,<mapId>,<x>,<y>                     # Add Space (walkable)
 o,<mapId>,<x>,<y>                     # Add Obstacle
 w,<mapId>,<x>,<y>[,<chance>]          # Add WildGrass; battle chance per step, 1.0 if omitted
-t,<mapId>,<x>,<y>,<style>             # Style the tile already placed there: names a PNG in game-ui's tiles/ folder
+t,<mapId>,<x>,<y>,<style>             # Style the tile already placed there: names a PNG in pokemon-clone-ui's tiles/ folder
                                       # ("gate" doors draw themselves open or locked)
 d,<mapId>,<x>,<y>,<targetMapId>,<targetX>,<targetY>   # Door to another map. Rooms can be named or numbered.
                                       # Lock it by adding ,KEY,<name> or ,NPC,<room>,<x>,<y>
@@ -72,7 +74,7 @@ The map editor (`MapEditorMain`) must save every room file unchanged, which `Roo
 ## Common Tasks
 
 **Adding a new entity type**:
-- Create class extending `Unit` in game-engine/map/
+- Create class extending `Unit` in pokemon-clone-engine's `map` package
 - Add a case to `MapCreator.parseLine()`, and to `RoomFileReader`/`RoomFileWriter` so the editor keeps it (e.g., `type == 'x'`)
 - Give it a default picture in `TileArt.styleOf()`
 

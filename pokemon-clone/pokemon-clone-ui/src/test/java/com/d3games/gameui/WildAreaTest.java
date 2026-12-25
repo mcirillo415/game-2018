@@ -22,7 +22,7 @@ import com.d3games.engine.map.WildGrass;
 
 public class WildAreaTest {
 	static final File MANIFEST = new File(
-			"../pokemon-clone/pokemon-clone-core/src/main/resources/com/d3games/pokemon/world3/manifest.txt");
+			"../pokemon-clone-core/src/main/resources/com/d3games/pokemon/world3/manifest.txt");
 
 	@After
 	public void cleanup() {

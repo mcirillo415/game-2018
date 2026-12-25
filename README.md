@@ -61,17 +61,17 @@ already been to.
 | C | Get on or off the bike, once you have it |
 | Left arrow | Go back in menus |
 
-The keys can be changed in `game-ui/src/main/resources/com/d3games/gameui/keybindings.properties`.
+The keys can be changed in `pokemon-clone/pokemon-clone-ui/src/main/resources/com/d3games/gameui/keybindings.properties`.
 
 ## Project layout
 
 | Folder | Contents |
 |---|---|
 | `game-toolkit` | Reusable game window and loop, menus, input, sound and drawing |
-| `game-engine` | Game rules: maps, battles, creatures, saving |
-| `game-ui` | The game window, artwork and map editor (`MapEditorMain`) |
+| `pokemon-clone/pokemon-clone-engine` | Game rules: maps, battles, creatures, saving |
+| `pokemon-clone/pokemon-clone-ui` | The game window, artwork and map editor (`MapEditorMain`) |
 | `balance-lab` | A development tool that finds overpowered strategies in any turn-based game |
-| `pokemon-clone` | The game's world, and the program that starts it |
+| `pokemon-clone/pokemon-clone-core` | The game's world, and the program that starts it |
 
 ## Checking the balance
 
