@@ -21,7 +21,7 @@ Dependencies go one way: `pokemon-clone-core` -> `pokemon-clone-ui` -> `pokemon-
 `game-toolkit` and `balance-lab` are shared and sit at the top level; everything that is only PokeClone's is under `pokemon-clone/`.
 Another game gets its own top-level module that depends on `game-toolkit`, never on a `pokemon-clone` module.
 
-- `game-toolkit`: pieces with no knowledge of this game: menus, key bindings and held keys, sound, sprites, `Ui` drawing helpers, and `GameCanvas` (the scaled window and frame timer). `FixedTimestep` is for games that need even update steps; this one doesn't use it
+- `game-toolkit`: pieces with no knowledge of this game: menus, key bindings and held keys, sound, sprites, `Ui` drawing helpers, `SpriteScaler` for many moving sprites, and `GameCanvas` (the scaled window, with a frame per screen refresh). `FixedTimestep` is for games that need even update steps; this one doesn't use it
 - `pokemon-clone-engine`: the rules: maps, battles, items, saving, and the game's menus. No drawing
 - `pokemon-clone-ui`: `GameScreen` only paints; `GameController` handles keys and owns the session (mode, menu, battle, message). Also `TileArt`, `ImageResources`, `EnemyType`, `TrainerType`, `WildArea` and the map editor
 - `pokemon-clone-core`: `Main` and the room files
@@ -44,7 +44,7 @@ Another game gets its own top-level module that depends on `game-toolkit`, never
 - `GameManager` is a singleton holding all session state. Tests call `reset()` before and after
 - Game code asks the UI for things through `GameManager.triggerBattle()`, `triggerMenu()` and `triggerMessage()`. `GameController` picks them up after a step or an interaction
 - `MenuItem.trigger()` returns a `MenuResult`: open a menu, show a message, close, or nothing
-- `GameScreen` is a `GameCanvas`, whose frame timer calls `GameController.tick()`, which finishes slides and keeps the player walking while a key is held
+- `GameScreen` is a `GameCanvas`, which each frame calls `GameController.tick()`, which finishes slides and keeps the player walking while a key is held
 - Everything is drawn on a fixed logical canvas that is scaled to the window. The map view is 9x7 tiles, centered on the player
 - Blocked moves throw `InvalidMoveException`. A message other than "Invalid Move" is shown to the player
 - Branch on `GameAction`, never on raw key codes. Defaults are in `GameAction`, overridden by `keybindings.properties`

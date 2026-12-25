@@ -23,6 +23,7 @@ import com.d3games.toolkit.loop.FixedTimestep;
 import com.d3games.toolkit.menu.Menu;
 import com.d3games.toolkit.menu.MenuResult;
 import com.d3games.toolkit.sound.SoundPlayer;
+import com.d3games.toolkit.sprite.SpriteScaler;
 import com.d3games.toolkit.ui.GameCanvas;
 import com.d3games.toolkit.ui.Ui;
 
@@ -42,6 +43,7 @@ public class SurvivorsCanvas extends GameCanvas {
 	private final KeyBindings<SurvivorsAction> keys = KeyBindings.load(SurvivorsAction.values(), null);
 	private final HeldKeys<SurvivorsAction> held = new HeldKeys<>(keys);
 	private final FixedTimestep timestep = new FixedTimestep(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME);
+	private final transient SpriteScaler sprites = new SpriteScaler();
 	private World world;
 	private boolean paused;
 	/** The upgrades on offer, or null while playing. */
@@ -167,13 +169,11 @@ public class SurvivorsCanvas extends GameCanvas {
 		Hero hero = world.getHero();
 		// Blending between steps keeps movement smooth. A stopped world has nothing to blend towards.
 		double progress = paused || upgradeMenu != null || !hero.isAlive() ? 1 : timestep.getStepProgress();
-		int left = (int) Math.round(hero.getDrawX(progress)) - WIDTH / 2;
-		int top = (int) Math.round(hero.getDrawY(progress)) - HEIGHT / 2;
+		double left = hero.getDrawX(progress) - WIDTH / 2;
+		double top = hero.getDrawY(progress) - HEIGHT / 2;
 
 		paintGround(g, left, top);
-		g.translate(-left, -top);
-		paintBodies(g, progress);
-		g.translate(left, top);
+		paintBodies(g, left, top, progress);
 		paintHud(g);
 		if (!hero.isAlive())
 			paintBanner(g, "GAME OVER", new Color(240, 80, 70),
@@ -186,19 +186,23 @@ public class SurvivorsCanvas extends GameCanvas {
 			paintFrameRate(g, now);
 	}
 
-	private void paintGround(Graphics2D g, int left, int top) {
+	private void paintGround(Graphics2D g, double left, double top) {
 		g.setColor(Art.GROUND_COLOR);
 		g.fillRect(0, 0, WIDTH, HEIGHT);
-		for (int x = -Math.floorMod(left, Art.GROUND_SIZE); x < WIDTH; x += Art.GROUND_SIZE)
-			for (int y = -Math.floorMod(top, Art.GROUND_SIZE); y < HEIGHT; y += Art.GROUND_SIZE)
-				g.drawImage(Art.GROUND, x, y, null);
+		for (double x = -floorMod(left, Art.GROUND_SIZE); x < WIDTH; x += Art.GROUND_SIZE)
+			for (double y = -floorMod(top, Art.GROUND_SIZE); y < HEIGHT; y += Art.GROUND_SIZE)
+				sprites.draw(g, Art.GROUND, x, y);
+	}
+
+	private static double floorMod(double value, int size) {
+		return value - Math.floor(value / size) * size;
 	}
 
 	/** Enemies are drawn from the back of the scene to the front; the hero goes on top, to stay in sight. */
-	private void paintBodies(Graphics2D g, double progress) {
+	private void paintBodies(Graphics2D g, double left, double top, double progress) {
 		Hero hero = world.getHero();
 		for (Gem gem : world.getGems())
-			paint(g, Art.GEM, gem, progress);
+			paint(g, Art.GEM, gem, left, top, progress);
 		List<Enemy> inView = new ArrayList<>();
 		for (Enemy enemy : world.getEnemies())
 			if (Math.abs(enemy.getX() - hero.getX()) < WIDTH / 2 + Art.BIGGEST_SPRITE
@@ -206,17 +210,18 @@ public class SurvivorsCanvas extends GameCanvas {
 				inView.add(enemy);
 		inView.sort(Comparator.comparingDouble(Body::getY));
 		for (Enemy enemy : inView)
-			paint(g, Art.of(enemy), enemy, progress);
-		paintHero(g, hero, progress);
+			paint(g, Art.of(enemy), enemy, left, top, progress);
+		paintHero(g, hero);
 		for (Bolt bolt : world.getBolts())
-			paint(g, Art.BOLT, bolt, progress);
+			paint(g, Art.BOLT, bolt, left, top, progress);
 	}
 
-	private static void paintHero(Graphics2D g, Hero hero, double progress) {
-		int x = (int) Math.round(hero.getDrawX(progress));
-		int y = (int) Math.round(hero.getDrawY(progress));
+	/** The view follows the hero, so they are always in the middle of it. */
+	private void paintHero(Graphics2D g, Hero hero) {
+		int x = WIDTH / 2;
+		int y = HEIGHT / 2;
 		Ui.groundShadow(g, x, y + 14, 24, 8);
-		paint(g, hero.isFacingLeft() ? Art.HERO_LEFT : Art.HERO, hero, progress);
+		sprites.drawCentered(g, hero.isFacingLeft() ? Art.HERO_LEFT : Art.HERO, x, y);
 		if (hero.isHurting()) {
 			g.setColor(new Color(255, 60, 50, 110));
 			g.fillOval(x - 16, y - 16, 32, 32);
@@ -224,9 +229,9 @@ public class SurvivorsCanvas extends GameCanvas {
 		Ui.hpBar(g, x - 20, y + 20, 40, 6, hero.getHealth(), hero.getMaxHealth());
 	}
 
-	private static void paint(Graphics2D g, BufferedImage image, Body body, double progress) {
-		g.drawImage(image, (int) Math.round(body.getDrawX(progress)) - image.getWidth() / 2,
-				(int) Math.round(body.getDrawY(progress)) - image.getHeight() / 2, null);
+	/** Draws a body where it is in a view whose top left corner is at the given place in the world. */
+	private void paint(Graphics2D g, BufferedImage image, Body body, double left, double top, double progress) {
+		sprites.drawCentered(g, image, body.getDrawX(progress) - left, body.getDrawY(progress) - top);
 	}
 
 	private void paintHud(Graphics2D g) {
