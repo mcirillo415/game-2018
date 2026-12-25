@@ -20,7 +20,109 @@ public class WorldTest {
 
 	private void run(double seconds, double directionX, double directionY) {
 		for (int i = 0; i < Math.round(seconds / STEP); i++)
-			world.update(STEP, directionX, directionY);
+			step(directionX, directionY);
+	}
+
+	private void step(double directionX, double directionY) {
+		world.update(STEP, directionX, directionY);
+		while (world.isChoosing())
+			world.choose(world.getChoices().get(0));
+	}
+
+	/** Steps on until the hero has an upgrade to choose, by dropping gems at their feet. */
+	private void reachNextLevel() {
+		for (int i = world.getExperience(); i < world.getExperienceNeeded(); i++)
+			world.add(new Gem(hero.getX(), hero.getY(), 1));
+		world.update(STEP, 0, 0);
+	}
+
+	@Test
+	public void beatenEnemiesDropGemsThatFlyToAHeroNearby() {
+		world.add(new Enemy(150, 0, 0));
+		run(1.5, 0, 0);
+		assertEquals(1, world.getGems().size());
+		assertEquals(0, world.getExperience());
+		run(1, 1, 0);
+		assertTrue(world.getGems().isEmpty());
+		assertEquals(1, world.getExperience());
+	}
+
+	@Test
+	public void theWorldWaitsWhileThereIsAnUpgradeToChoose() {
+		reachNextLevel();
+		assertEquals(2, world.getLevel());
+		assertEquals(0, world.getExperience());
+		assertEquals(3, world.getChoices().size());
+		double time = world.getSecondsSurvived();
+		world.update(STEP, 1, 0);
+		assertEquals(time, world.getSecondsSurvived(), 0);
+		Upgrade upgrade = world.getChoices().get(0);
+		world.choose(upgrade);
+		assertEquals(1, world.getPicks(upgrade));
+		world.update(STEP, 1, 0);
+		assertTrue(world.getSecondsSurvived() > time);
+	}
+
+	@Test
+	public void severalLevelsAtOnceGiveAChoiceEach() {
+		world.add(new Gem(0, 0, 5 + 8 + 2));
+		world.update(STEP, 0, 0);
+		assertEquals(2, world.getLevel());
+		world.choose(world.getChoices().get(0));
+		assertEquals(3, world.getLevel());
+		world.choose(world.getChoices().get(0));
+		assertFalse(world.isChoosing());
+		assertEquals(2, world.getExperience());
+	}
+
+	@Test
+	public void upgradesRunOutAndLevelsThenComeWithoutAChoice() {
+		int total = 0;
+		for (Upgrade upgrade : Upgrade.values())
+			total += upgrade.getMaxPicks();
+		for (int i = 0; i < total; i++) {
+			hero.heal();
+			reachNextLevel();
+			world.choose(world.getChoices().get(0));
+		}
+		for (Upgrade upgrade : Upgrade.values())
+			assertEquals(upgrade.getMaxPicks(), world.getPicks(upgrade));
+		reachNextLevel();
+		assertFalse(world.isChoosing());
+		assertEquals(total + 2, world.getLevel());
+	}
+
+	@Test
+	public void piercingBoltsHitEachEnemyOnce() {
+		Bolt bolt = new Bolt(hero, 0, 10, 1);
+		Enemy first = new Enemy(5, 0, 0);
+		Enemy second = new Enemy(8, 0, 0);
+		assertTrue(bolt.tryHit(first));
+		assertFalse(bolt.tryHit(first));
+		assertFalse(bolt.isSpent());
+		assertTrue(bolt.tryHit(second));
+		assertTrue(bolt.isSpent());
+	}
+
+	@Test
+	public void theWeaponFiresOneMoreBoltPerSplitShotAndAimsTheMiddleAtTheTarget() {
+		Weapon weapon = new Weapon();
+		Upgrade.EXTRA_BOLT.apply(hero, weapon);
+		Upgrade.EXTRA_BOLT.apply(hero, weapon);
+		List<Bolt> fired = new ArrayList<>();
+		weapon.fire(hero, new Enemy(0, 100, 0), fired);
+		assertEquals(3, fired.size());
+		fired.get(1).fly(0.1);
+		assertEquals(0, fired.get(1).getX(), 1e-9);
+		assertEquals(Bolt.SPEED / 10, fired.get(1).getY(), 1e-9);
+	}
+
+	@Test
+	public void thickSkinRaisesHealthNowAndForLater() {
+		hero.hurt(30);
+		Upgrade.HEALTH.apply(hero, new Weapon());
+		assertEquals(95, hero.getHealth());
+		assertEquals(125, hero.getMaxHealth());
 	}
 
 	@Test

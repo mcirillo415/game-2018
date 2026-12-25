@@ -2,7 +2,9 @@ package com.d3games.survivors.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -15,6 +17,7 @@ import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.d3games.survivors.world.Upgrade;
 import com.d3games.survivors.world.World;
 import com.d3games.toolkit.sound.SoundPlayer;
 
@@ -42,14 +45,38 @@ public class SurvivorsCanvasTest {
 			listener.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
 	}
 
+	private void tap(int keyCode) {
+		press(keyCode);
+		release(keyCode);
+	}
+
+	/** Paces to and fro until enough gems have come in for a level, healing so as to live that long. */
+	private void reachALevel() {
+		press(KeyEvent.VK_D);
+		for (int i = 0; i < 20_000 && canvas.getUpgradeMenu() == null; i++) {
+			canvas.getWorld().getHero().heal();
+			if (i % 60 == 0) {
+				release(i % 120 == 0 ? KeyEvent.VK_D : KeyEvent.VK_A);
+				press(i % 120 == 0 ? KeyEvent.VK_A : KeyEvent.VK_D);
+			}
+			frames(1);
+		}
+		canvas.onFocusLost();
+		tap(KeyEvent.VK_SPACE);
+		assertNotNull(canvas.getUpgradeMenu());
+	}
+
 	private void frames(int count) {
 		for (int i = 0; i < count; i++)
 			canvas.tick(now += 16);
 	}
 
 	private void die() {
-		for (int i = 0; i < 100_000 && canvas.getWorld().getHero().isAlive(); i++)
+		for (int i = 0; i < 100_000 && canvas.getWorld().getHero().isAlive(); i++) {
 			frames(1);
+			if (canvas.getUpgradeMenu() != null)
+				tap(KeyEvent.VK_SPACE);
+		}
 		assertFalse(canvas.getWorld().getHero().isAlive());
 	}
 
@@ -111,6 +138,22 @@ public class SurvivorsCanvasTest {
 		press(KeyEvent.VK_SPACE);
 		assertNotSame(first, canvas.getWorld());
 		assertTrue(canvas.getWorld().getHero().isAlive());
+	}
+
+	@Test
+	public void aNewLevelOffersUpgradesUntilOneIsPicked() {
+		reachALevel();
+		double time = canvas.getWorld().getSecondsSurvived();
+		frames(50);
+		assertEquals(time, canvas.getWorld().getSecondsSurvived(), 0);
+		draw();
+		Upgrade second = canvas.getWorld().getChoices().get(1);
+		tap(KeyEvent.VK_DOWN);
+		tap(KeyEvent.VK_SPACE);
+		assertEquals(1, canvas.getWorld().getPicks(second));
+		assertNull(canvas.getUpgradeMenu());
+		frames(10);
+		assertTrue(canvas.getWorld().getSecondsSurvived() > time);
 	}
 
 	@Test

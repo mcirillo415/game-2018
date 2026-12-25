@@ -8,12 +8,17 @@ public class Enemy extends Body {
 	private static final double FLASH_SECONDS = 0.1;
 
 	private final double speed;
-	private int health = HEALTH;
+	private int health;
 	private double flashSeconds;
 
 	Enemy(double x, double y, double speed) {
+		this(x, y, speed, HEALTH);
+	}
+
+	Enemy(double x, double y, double speed, int health) {
 		super(x, y, RADIUS);
 		this.speed = speed;
+		this.health = health;
 	}
 
 	void chase(Body target, double seconds) {

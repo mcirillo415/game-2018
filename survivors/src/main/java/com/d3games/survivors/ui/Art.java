@@ -17,6 +17,7 @@ final class Art {
 	static final BufferedImage ENEMY = enemy(new Color(150, 62, 92), new Color(90, 30, 60));
 	static final BufferedImage ENEMY_HIT = enemy(Color.WHITE, Color.WHITE);
 	static final BufferedImage BOLT = bolt();
+	static final BufferedImage GEM = gem();
 	static final BufferedImage GROUND = ground();
 
 	private Art() {
@@ -65,6 +66,17 @@ final class Art {
 		g.fillOval(0, 0, 14, 14);
 		g.setColor(new Color(225, 245, 255));
 		g.fillOval(3, 3, 8, 8);
+		g.dispose();
+		return image;
+	}
+
+	private static BufferedImage gem() {
+		BufferedImage image = new BufferedImage(12, 14, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = pen(image);
+		g.setColor(new Color(16, 90, 70));
+		g.fillPolygon(new int[] { 6, 12, 6, 0 }, new int[] { 0, 7, 14, 7 }, 4);
+		g.setColor(new Color(80, 226, 160));
+		g.fillPolygon(new int[] { 6, 10, 6, 2 }, new int[] { 2, 7, 12, 7 }, 4);
 		g.dispose();
 		return image;
 	}

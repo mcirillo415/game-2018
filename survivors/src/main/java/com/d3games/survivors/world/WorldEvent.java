@@ -4,6 +4,8 @@ package com.d3games.survivors.world;
 public enum WorldEvent {
 	SHOT_FIRED,
 	ENEMY_KILLED,
+	GEM_COLLECTED,
+	LEVEL_REACHED,
 	HERO_HURT,
 	HERO_DIED
 }

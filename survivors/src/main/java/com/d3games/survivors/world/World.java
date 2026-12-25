@@ -2,12 +2,15 @@ package com.d3games.survivors.world;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
 
 /**
- * One run of the game: the hero, the horde and the shots in the air, on a plain without edges.
+ * One run of the game: the hero, the horde, the shots in the air and the gems on the ground, on a
+ * plain without edges.
  * Knows nothing about drawing or keys. Call {@link #update} in even steps.
  */
 public class World {
@@ -19,33 +22,51 @@ public class World {
 
 	private static final double FIRST_SPAWNS_PER_SECOND = 1;
 	/** How many more enemies appear each second, for every second survived. */
-	private static final double SPAWN_GROWTH = 0.05;
+	private static final double SPAWN_GROWTH = 0.035;
 	private static final double MIN_ENEMY_SPEED = 50;
 	private static final double MAX_ENEMY_SPEED = 85;
 
-	private static final double SECONDS_PER_SHOT = 0.35;
-	private static final double WEAPON_RANGE = 320;
+	/**
+	 * New enemies get tougher as time goes on, slowly at first and then faster, so that even a hero
+	 * with every upgrade is overrun in the end.
+	 */
+	private static final double HEALTH_GROWTH = 0.1;
+	private static final double HEALTH_GROWTH_SQUARED = 0.0012;
+
+	/** Past this many gems, new ones are added to the value of one already lying there. */
+	static final int MAX_GEMS = 300;
+	private static final int CHOICES_PER_LEVEL = 3;
+	private static final int FIRST_LEVEL_EXPERIENCE = 5;
+	private static final int EXPERIENCE_GROWTH_PER_LEVEL = 3;
 
 	private final Random random;
 	private final Consumer<WorldEvent> listener;
 	private final Hero hero = new Hero();
 	private final List<Enemy> enemies = new ArrayList<>();
 	private final List<Bolt> bolts = new ArrayList<>();
+	private final List<Gem> gems = new ArrayList<>();
+	private final Weapon weapon = new Weapon();
+	private final Map<Upgrade, Integer> picks = new EnumMap<>(Upgrade.class);
 	private final SpatialGrid<Enemy> grid = new SpatialGrid<>(4 * Enemy.RADIUS);
 
 	private double secondsSurvived;
 	private double spawnsDue;
-	private double secondsToNextShot;
 	private int kills;
+	private int level = 1;
+	private int experience;
+	private List<Upgrade> choices = Collections.emptyList();
 
 	public World(Random random, Consumer<WorldEvent> listener) {
 		this.random = random;
 		this.listener = listener;
 	}
 
-	/** Moves everything on by one step, the hero towards the given direction. Does nothing once they are dead. */
+	/**
+	 * Moves everything on by one step, the hero towards the given direction. Does nothing once they
+	 * are dead, or while there is an upgrade to choose.
+	 */
 	public void update(double seconds, double directionX, double directionY) {
-		if (!hero.isAlive())
+		if (!hero.isAlive() || isChoosing())
 			return;
 		secondsSurvived += seconds;
 		hero.rememberPosition();
@@ -55,6 +76,7 @@ public class World {
 		shoot(seconds);
 		moveBolts(seconds);
 		touchHero();
+		collectGems(seconds);
 	}
 
 	private void spawnDueEnemies(double seconds) {
@@ -72,9 +94,14 @@ public class World {
 
 	private void spawnEnemy() {
 		double speed = MIN_ENEMY_SPEED + random.nextDouble() * (MAX_ENEMY_SPEED - MIN_ENEMY_SPEED);
-		Enemy enemy = new Enemy(0, 0, speed);
+		Enemy enemy = new Enemy(0, 0, speed, newEnemyHealth());
 		placeOutOfSight(enemy);
 		enemies.add(enemy);
+	}
+
+	private int newEnemyHealth() {
+		return Enemy.HEALTH + (int) (HEALTH_GROWTH * secondsSurvived
+				+ HEALTH_GROWTH_SQUARED * secondsSurvived * secondsSurvived);
 	}
 
 	private void placeOutOfSight(Enemy enemy) {
@@ -111,14 +138,12 @@ public class World {
 
 	/** The weapon fires by itself at the nearest enemy in range. */
 	private void shoot(double seconds) {
-		secondsToNextShot = Math.max(0, secondsToNextShot - seconds);
-		if (secondsToNextShot > 0)
+		if (!weapon.reload(seconds))
 			return;
 		Enemy target = nearestEnemy();
-		if (target == null || target.distanceTo(hero) > WEAPON_RANGE)
+		if (target == null || target.distanceTo(hero) > Weapon.RANGE)
 			return;
-		bolts.add(new Bolt(hero, target));
-		secondsToNextShot = SECONDS_PER_SHOT;
+		weapon.fire(hero, target, bolts);
 		listener.accept(WorldEvent.SHOT_FIRED);
 	}
 
@@ -141,12 +166,9 @@ public class World {
 	}
 
 	private void hit(Bolt bolt, Enemy enemy) {
-		if (bolt.isSpent() || !enemy.isAlive() || !bolt.touches(enemy))
-			return;
-		bolt.useUp();
-		enemy.hit(Bolt.DAMAGE);
-		if (!enemy.isAlive()) {
+		if (bolt.tryHit(enemy) && !enemy.isAlive()) {
 			kills++;
+			dropGem(enemy);
 			listener.accept(WorldEvent.ENEMY_KILLED);
 		}
 	}
@@ -159,6 +181,77 @@ public class World {
 				return;
 			}
 		}
+	}
+
+	private void dropGem(Enemy enemy) {
+		if (gems.size() < MAX_GEMS)
+			gems.add(new Gem(enemy.getX(), enemy.getY(), 1));
+		else
+			gems.get(random.nextInt(gems.size())).addValue(1);
+	}
+
+	private void collectGems(double seconds) {
+		if (!hero.isAlive())
+			return;
+		for (Gem gem : gems) {
+			gem.rememberPosition();
+			gem.update(hero, seconds);
+		}
+		gems.removeIf(gem -> {
+			if (!gem.touches(hero))
+				return false;
+			experience += gem.getValue();
+			listener.accept(WorldEvent.GEM_COLLECTED);
+			return true;
+		});
+		levelUpIfDue();
+	}
+
+	private void levelUpIfDue() {
+		while (!isChoosing() && experience >= getExperienceNeeded()) {
+			experience -= getExperienceNeeded();
+			level++;
+			choices = pickChoices();
+			listener.accept(WorldEvent.LEVEL_REACHED);
+		}
+	}
+
+	/** A few different upgrades at random, or none if every one has been picked as often as it can be. */
+	private List<Upgrade> pickChoices() {
+		List<Upgrade> available = new ArrayList<>();
+		for (Upgrade upgrade : Upgrade.values())
+			if (getPicks(upgrade) < upgrade.getMaxPicks())
+				available.add(upgrade);
+		Collections.shuffle(available, random);
+		return available.subList(0, Math.min(CHOICES_PER_LEVEL, available.size()));
+	}
+
+	/** Takes one of the {@link #getChoices() choices} and lets the world move again, unless another level is due. */
+	public void choose(Upgrade upgrade) {
+		if (!choices.contains(upgrade))
+			throw new IllegalArgumentException(upgrade + " is not on offer");
+		picks.merge(upgrade, 1, Integer::sum);
+		upgrade.apply(hero, weapon);
+		choices = Collections.emptyList();
+		levelUpIfDue();
+	}
+
+	/** True while the world waits for the player to pick an upgrade. */
+	public boolean isChoosing() {
+		return !choices.isEmpty();
+	}
+
+	public List<Upgrade> getChoices() {
+		return Collections.unmodifiableList(choices);
+	}
+
+	/** How many times an upgrade has been picked in this run. */
+	public int getPicks(Upgrade upgrade) {
+		return picks.getOrDefault(upgrade, 0);
+	}
+
+	void add(Gem gem) {
+		gems.add(gem);
 	}
 
 	void add(Enemy enemy) {
@@ -175,6 +268,23 @@ public class World {
 
 	public List<Bolt> getBolts() {
 		return Collections.unmodifiableList(bolts);
+	}
+
+	public List<Gem> getGems() {
+		return Collections.unmodifiableList(gems);
+	}
+
+	public int getLevel() {
+		return level;
+	}
+
+	/** Experience gathered towards the next level. */
+	public int getExperience() {
+		return experience;
+	}
+
+	public int getExperienceNeeded() {
+		return FIRST_LEVEL_EXPERIENCE + EXPERIENCE_GROWTH_PER_LEVEL * (level - 1);
 	}
 
 	public double getSecondsSurvived() {

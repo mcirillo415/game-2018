@@ -2,11 +2,17 @@ package com.d3games.survivors.world;
 
 /** The player's character. */
 public class Hero extends Body {
+	/** What the hero starts with; upgrades add to these. */
 	static final double SPEED = 130;
 	static final int MAX_HEALTH = 100;
+	static final double PICKUP_RANGE = 60;
+
 	/** After being hit, how long before the next hit counts. */
 	static final double SAFE_SECONDS = 0.4;
 
+	private double speed = SPEED;
+	private double pickupRange = PICKUP_RANGE;
+	private int maxHealth = MAX_HEALTH;
 	private int health = MAX_HEALTH;
 	private double safeSeconds;
 	private boolean facingLeft;
@@ -23,7 +29,7 @@ public class Hero extends Body {
 			return;
 		if (directionX != 0)
 			facingLeft = directionX < 0;
-		moveBy(directionX / length * SPEED * seconds, directionY / length * SPEED * seconds);
+		moveBy(directionX / length * speed * seconds, directionY / length * speed * seconds);
 	}
 
 	/** False if the hero was hit too recently for this to hurt. */
@@ -37,7 +43,26 @@ public class Hero extends Body {
 
 	/** Back to full health. */
 	public void heal() {
-		health = MAX_HEALTH;
+		health = maxHealth;
+	}
+
+	void addMaxHealth(int extra) {
+		maxHealth += extra;
+		health += extra;
+	}
+
+	/** @param share of the starting speed, so 0.1 adds a tenth of it */
+	void addSpeed(double share) {
+		speed += SPEED * share;
+	}
+
+	/** @param share of the starting range */
+	void addPickupRange(double share) {
+		pickupRange += PICKUP_RANGE * share;
+	}
+
+	double getPickupRange() {
+		return pickupRange;
 	}
 
 	public int getHealth() {
@@ -45,7 +70,7 @@ public class Hero extends Body {
 	}
 
 	public int getMaxHealth() {
-		return MAX_HEALTH;
+		return maxHealth;
 	}
 
 	public boolean isAlive() {

@@ -10,6 +10,9 @@ import com.d3games.toolkit.sound.Sound;
 public enum SurvivorsSound implements Sound {
 	SHOT(new Note(700, 20)),
 	KILL(new Note(220, 30), new Note(140, 40)),
+	GEM(new Note(988, 25), new Note(1319, 35)),
+	LEVEL_UP(new Note(523, 70), new Note(659, 70), new Note(784, 70), new Note(1047, 120)),
+	MENU_MOVE(new Note(220, 30)),
 	HURT(new Note(180, 60), new Note(120, 80)),
 	GAME_OVER(new Note(392, 120), new Note(330, 120), new Note(262, 120), new Note(196, 220));
 
@@ -30,6 +33,10 @@ public enum SurvivorsSound implements Sound {
 			return SHOT;
 		case ENEMY_KILLED:
 			return KILL;
+		case GEM_COLLECTED:
+			return GEM;
+		case LEVEL_REACHED:
+			return LEVEL_UP;
 		case HERO_HURT:
 			return HURT;
 		case HERO_DIED:

@@ -92,7 +92,8 @@ its `Game` and `Match` interfaces; `ComboBattleGame` is the example to follow.
 ## Survivors
 
 Outlast an endless horde that keeps growing. You move; your weapon fires at the nearest enemy by itself.
-This is a first version with one weapon, one kind of enemy and placeholder art.
+Beaten enemies drop gems. Collect enough to reach a new level, and pick one of three upgrades.
+There is one weapon and one kind of enemy so far, and the art is a placeholder.
 
 ```
 mvn -pl survivors -am package
@@ -103,7 +104,8 @@ java -jar survivors/target/survivors-0.0.1-SNAPSHOT.jar
 |---|---|
 | Arrow keys or WASD | Move |
 | P or Escape | Pause |
-| Space or Enter | Continue, or try again |
+| Up and down | Look through the upgrades |
+| Space or Enter | Pick an upgrade, continue, or try again |
 
 Add `--stress` for a full horde of 500, a hero who can't die, and a frame rate display.
 
