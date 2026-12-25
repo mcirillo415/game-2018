@@ -3,6 +3,8 @@ package com.d3games.toolkit.sound;
 import java.io.ByteArrayOutputStream;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.sound.sampled.AudioFormat;
@@ -21,6 +23,13 @@ public class SoundPlayer {
 
 	private static final int MAX_PLAYING = 16;
 	private static final SoundLimiter LIMITER = new SoundLimiter(MAX_PLAYING);
+
+	/** Opening an audio line can take tens of milliseconds, too long to hold up a frame. */
+	private static final ExecutorService STARTER = Executors.newSingleThreadExecutor(task -> {
+		Thread thread = new Thread(task, "sound-starter");
+		thread.setDaemon(true);
+		return thread;
+	});
 
 	private static volatile boolean muted;
 
@@ -42,8 +51,11 @@ public class SoundPlayer {
 
 	/** Starts a sound and returns at once. Does nothing if too many are already playing. */
 	public static void play(Sound sound) {
-		if (muted || !LIMITER.tryStart(sound, System.currentTimeMillis()))
-			return;
+		if (!muted && LIMITER.tryStart(sound, System.currentTimeMillis()))
+			STARTER.execute(() -> start(sound));
+	}
+
+	private static void start(Sound sound) {
 		AtomicBoolean finished = new AtomicBoolean();
 		Runnable finish = () -> {
 			if (finished.compareAndSet(false, true))

@@ -12,6 +12,7 @@
 		<module>balance-lab</module>
 		<module>game-toolkit</module>
 		<module>pokemon-clone</module>
+		<module>survivors</module>
 	</modules>
 
 </project>

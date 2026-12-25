@@ -1,5 +1,7 @@
 # PokeClone Project
 
+This repository also holds [Survivors](#survivors), a second game built on the same toolkit.
+
 A Pokemon-inspired adventure game written in Java. Explore a valley of forests, snow and lava, catch
 and raise creatures, and beat eight trainers to become the Valley Champion. Then follow Route 5 up a
 coast inspired by the American West, through six cities, to the Coast Champion at the top of the Spire.
@@ -70,6 +72,7 @@ The keys can be changed in `pokemon-clone/pokemon-clone-ui/src/main/resources/co
 | `game-toolkit` | Reusable game window and loop, menus, input, sound and drawing |
 | `pokemon-clone/pokemon-clone-engine` | Game rules: maps, battles, creatures, saving |
 | `pokemon-clone/pokemon-clone-ui` | The game window, artwork and map editor (`MapEditorMain`) |
+| `survivors` | The Survivors game |
 | `balance-lab` | A development tool that finds overpowered strategies in any turn-based game |
 | `pokemon-clone/pokemon-clone-core` | The game's world, and the program that starts it |
 
@@ -85,5 +88,23 @@ java -jar pokemon-clone/pokemon-clone-balance/target/pokemon-clone-balance-0.0.1
 
 Add `--help` for its options, such as `--monster "Shell Crab"`. To use it with another game, implement
 its `Game` and `Match` interfaces; `ComboBattleGame` is the example to follow.
+
+## Survivors
+
+Outlast an endless horde that keeps growing. You move; your weapon fires at the nearest enemy by itself.
+This is a first version with one weapon, one kind of enemy and placeholder art.
+
+```
+mvn -pl survivors -am package
+java -jar survivors/target/survivors-0.0.1-SNAPSHOT.jar
+```
+
+| Key | Action |
+|---|---|
+| Arrow keys or WASD | Move |
+| P or Escape | Pause |
+| Space or Enter | Continue, or try again |
+
+Add `--stress` for a full horde of 500, a hero who can't die, and a frame rate display.
 
 Planned work is in [TODO.md](TODO.md).

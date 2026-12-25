@@ -25,9 +25,18 @@ Another game gets its own top-level module that depends on `game-toolkit`, never
 - `pokemon-clone-engine`: the rules: maps, battles, items, saving, and the game's menus. No drawing
 - `pokemon-clone-ui`: `GameScreen` only paints; `GameController` handles keys and owns the session (mode, menu, battle, message). Also `TileArt`, `ImageResources`, `EnemyType`, `TrainerType`, `WildArea` and the map editor
 - `pokemon-clone-core`: `Main` and the room files
+- `survivors`: a separate real-time game, described below
 - `balance-lab`: development tool that depends on nothing. `pokemon-clone-balance` runs it on this game. The game must never depend on either
 
-## How it fits together
+## Survivors
+
+- Build only this game with `mvn -pl survivors -am package`. Run its jar with `--stress` to check the speed with 500 enemies
+- `world` package: the rules, with no drawing, keys or sound. `World.update()` runs in even steps (`FixedTimestep`, 60 a second) and reports `WorldEvent`s
+- `ui` package: `SurvivorsCanvas` turns keys into a direction, steps the world and draws it. `Art` draws the placeholder pictures in code
+- `SpatialGrid` finds nearby enemies. Rebuild it after moving them, and check distances yourself
+- Balancing numbers are constants in `World`, `Hero`, `Enemy` and `Bolt`
+
+## How PokeClone fits together
 
 - `GameManager` is a singleton holding all session state. Tests call `reset()` before and after
 - Game code asks the UI for things through `GameManager.triggerBattle()`, `triggerMenu()` and `triggerMessage()`. `GameController` picks them up after a step or an interaction

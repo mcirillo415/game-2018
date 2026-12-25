@@ -21,7 +21,8 @@ import javax.swing.Timer;
 public abstract class GameCanvas extends JPanel {
 	private static final long serialVersionUID = 1L;
 
-	private static final int FRAME_MILLIS = 16;
+	/** Windows timers move in steps of about 15.6 ms, so asking for 16 would wait for two of them: 32 frames a second. */
+	private static final int FRAME_MILLIS = 15;
 
 	private final int logicalWidth;
 	private final int logicalHeight;

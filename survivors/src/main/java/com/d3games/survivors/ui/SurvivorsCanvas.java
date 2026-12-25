@@ -1,0 +1,226 @@
+package com.d3games.survivors.ui;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+
+import com.d3games.survivors.world.Body;
+import com.d3games.survivors.world.Bolt;
+import com.d3games.survivors.world.Enemy;
+import com.d3games.survivors.world.Hero;
+import com.d3games.survivors.world.World;
+import com.d3games.toolkit.input.HeldKeys;
+import com.d3games.toolkit.input.KeyBindings;
+import com.d3games.toolkit.loop.FixedTimestep;
+import com.d3games.toolkit.sound.SoundPlayer;
+import com.d3games.toolkit.ui.GameCanvas;
+import com.d3games.toolkit.ui.Ui;
+
+/** Runs the world from the player's keys and draws it, with the hero always in the middle. */
+public class SurvivorsCanvas extends GameCanvas {
+	private static final long serialVersionUID = 1L;
+
+	public static final String GAME_TITLE = "Survivors";
+
+	static final int WIDTH = 800;
+	static final int HEIGHT = 600;
+	private static final int STEPS_PER_SECOND = 60;
+	private static final int MAX_STEPS_PER_FRAME = 5;
+	private static final int HINT_SECONDS = 6;
+
+	private final boolean stress;
+	private final KeyBindings<SurvivorsAction> keys = KeyBindings.load(SurvivorsAction.values(), null);
+	private final HeldKeys<SurvivorsAction> held = new HeldKeys<>(keys);
+	private final FixedTimestep timestep = new FixedTimestep(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME);
+	private World world;
+	private boolean paused;
+
+	private int framesThisSecond;
+	private int framesLastSecond;
+	private long secondStartMillis;
+
+	/** @param stress keep a full horde and an undying hero, and show the frame rate */
+	public SurvivorsCanvas(boolean stress) {
+		super(WIDTH, HEIGHT);
+		this.stress = stress;
+		startRun();
+		addKeyListener(new KeyAdapter() {
+			@Override
+			public void keyPressed(KeyEvent e) {
+				if (held.press(e.getKeyCode()))
+					act(keys.resolve(e.getKeyCode()));
+			}
+
+			@Override
+			public void keyReleased(KeyEvent e) {
+				held.release(e.getKeyCode());
+			}
+		});
+	}
+
+	private void startRun() {
+		world = new World(new Random(), event -> SoundPlayer.play(SurvivorsSound.of(event)));
+		timestep.reset();
+	}
+
+	private void act(SurvivorsAction action) {
+		boolean alive = world.getHero().isAlive();
+		if (action == SurvivorsAction.PAUSE && alive)
+			setPaused(!paused);
+		else if (action == SurvivorsAction.CONFIRM && paused)
+			setPaused(false);
+		else if (action == SurvivorsAction.CONFIRM && !alive)
+			startRun();
+	}
+
+	private void setPaused(boolean paused) {
+		this.paused = paused;
+		timestep.reset();
+	}
+
+	@Override
+	protected void onFocusLost() {
+		held.releaseAll();
+		if (world.getHero().isAlive() && !stress)
+			setPaused(true);
+	}
+
+	@Override
+	protected void tick(long now) {
+		if (paused)
+			return;
+		for (int i = timestep.advance(now); i > 0; i--) {
+			if (stress) {
+				world.fillTo(World.MAX_ENEMIES);
+				world.getHero().heal();
+			}
+			world.update(timestep.getStepSeconds(),
+					direction(SurvivorsAction.MOVE_LEFT, SurvivorsAction.MOVE_RIGHT),
+					direction(SurvivorsAction.MOVE_UP, SurvivorsAction.MOVE_DOWN));
+		}
+	}
+
+	private int direction(SurvivorsAction back, SurvivorsAction forward) {
+		return (held.isHeld(forward) ? 1 : 0) - (held.isHeld(back) ? 1 : 0);
+	}
+
+	World getWorld() {
+		return world;
+	}
+
+	boolean isPaused() {
+		return paused;
+	}
+
+	// ---------------------------------------------------------------- drawing
+
+	@Override
+	protected void render(Graphics2D g, long now) {
+		Hero hero = world.getHero();
+		// Blending between steps keeps movement smooth. A stopped world has nothing to blend towards.
+		double progress = paused || !hero.isAlive() ? 1 : timestep.getStepProgress();
+		int left = (int) Math.round(hero.getDrawX(progress)) - WIDTH / 2;
+		int top = (int) Math.round(hero.getDrawY(progress)) - HEIGHT / 2;
+
+		paintGround(g, left, top);
+		g.translate(-left, -top);
+		paintBodies(g, progress);
+		g.translate(left, top);
+		paintHud(g);
+		if (!hero.isAlive())
+			paintBanner(g, "GAME OVER", new Color(240, 80, 70),
+					"You lasted " + clock() + " and beat " + world.getKills(), "to try again");
+		else if (paused)
+			paintBanner(g, "PAUSED", Ui.ACCENT, clock() + " so far", "to continue");
+		if (stress)
+			paintFrameRate(g, now);
+	}
+
+	private void paintGround(Graphics2D g, int left, int top) {
+		g.setColor(Art.GROUND_COLOR);
+		g.fillRect(0, 0, WIDTH, HEIGHT);
+		for (int x = -Math.floorMod(left, Art.GROUND_SIZE); x < WIDTH; x += Art.GROUND_SIZE)
+			for (int y = -Math.floorMod(top, Art.GROUND_SIZE); y < HEIGHT; y += Art.GROUND_SIZE)
+				g.drawImage(Art.GROUND, x, y, null);
+	}
+
+	/** Enemies are drawn from the back of the scene to the front; the hero goes on top, to stay in sight. */
+	private void paintBodies(Graphics2D g, double progress) {
+		Hero hero = world.getHero();
+		List<Enemy> inView = new ArrayList<>();
+		for (Enemy enemy : world.getEnemies())
+			if (Math.abs(enemy.getX() - hero.getX()) < WIDTH / 2 + Art.SPRITE_SIZE
+					&& Math.abs(enemy.getY() - hero.getY()) < HEIGHT / 2 + Art.SPRITE_SIZE)
+				inView.add(enemy);
+		inView.sort(Comparator.comparingDouble(Body::getY));
+		for (Enemy enemy : inView)
+			paint(g, enemy.isFlashing() ? Art.ENEMY_HIT : Art.ENEMY, enemy, progress);
+		paintHero(g, hero, progress);
+		for (Bolt bolt : world.getBolts())
+			paint(g, Art.BOLT, bolt, progress);
+	}
+
+	private static void paintHero(Graphics2D g, Hero hero, double progress) {
+		int x = (int) Math.round(hero.getDrawX(progress));
+		int y = (int) Math.round(hero.getDrawY(progress));
+		Ui.groundShadow(g, x, y + 14, 24, 8);
+		paint(g, hero.isFacingLeft() ? Art.HERO_LEFT : Art.HERO, hero, progress);
+		if (hero.isHurting()) {
+			g.setColor(new Color(255, 60, 50, 110));
+			g.fillOval(x - 16, y - 16, 32, 32);
+		}
+		Ui.hpBar(g, x - 20, y + 20, 40, 6, hero.getHealth(), hero.getMaxHealth());
+	}
+
+	private static void paint(Graphics2D g, BufferedImage image, Body body, double progress) {
+		g.drawImage(image, (int) Math.round(body.getDrawX(progress)) - image.getWidth() / 2,
+				(int) Math.round(body.getDrawY(progress)) - image.getHeight() / 2, null);
+	}
+
+	private void paintHud(Graphics2D g) {
+		Ui.hudPlate(g, clock(), 12, 12, Ui.TEXT, false);
+		Ui.hudPlate(g, "Beaten: " + world.getKills(), WIDTH - 12, 12, Ui.ACCENT, true);
+		if (world.getSecondsSurvived() < HINT_SECONDS) {
+			g.setFont(Ui.HEADING);
+			Ui.centeredText(g, "Arrow keys or WASD to move. You shoot by yourself.", WIDTH / 2, HEIGHT - 60, Ui.TEXT);
+			Ui.centeredText(g, keys.keyName(SurvivorsAction.PAUSE) + " to pause", WIDTH / 2, HEIGHT - 36, Ui.TEXT_DIM);
+		}
+	}
+
+	private void paintBanner(Graphics2D g, String title, Color color, String text, String confirmText) {
+		g.setColor(new Color(6, 8, 18, 140));
+		g.fillRect(0, 0, WIDTH, HEIGHT);
+		int w = 340;
+		int h = 140;
+		int y = (HEIGHT - h) / 2;
+		Ui.panel(g, (WIDTH - w) / 2, y, w, h);
+		g.setFont(Ui.TITLE.deriveFont(30f));
+		Ui.centeredText(g, title, WIDTH / 2, y + 52, color);
+		g.setFont(Ui.BODY);
+		Ui.centeredText(g, text, WIDTH / 2, y + 84, Ui.TEXT);
+		Ui.centeredText(g, "Press " + keys.keyName(SurvivorsAction.CONFIRM) + " " + confirmText, WIDTH / 2, y + 114,
+				Ui.TEXT_DIM);
+	}
+
+	private void paintFrameRate(Graphics2D g, long now) {
+		framesThisSecond++;
+		if (now - secondStartMillis >= 1000) {
+			framesLastSecond = framesThisSecond;
+			framesThisSecond = 0;
+			secondStartMillis = now;
+		}
+		Ui.hudPlate(g, world.getEnemies().size() + " enemies, " + framesLastSecond + " frames a second", 12, 44,
+				Ui.TEXT, false);
+	}
+
+	private String clock() {
+		int seconds = (int) world.getSecondsSurvived();
+		return String.format("%d:%02d", seconds / 60, seconds % 60);
+	}
+}
