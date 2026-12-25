@@ -29,7 +29,7 @@ the folder the game is started from. Add `--skip-title` to go straight into the 
 ## The world
 
 The valley comes first. Its Champion opens the Outpost's north gate, which leads to Route 5. Each city's
-gym leader opens the road north.
+gym leader opens the road north, and the last one, in Rainspire, opens the Spire.
 
 | From south to north | Inspired by | Also there |
 |---|---|---|
@@ -46,9 +46,9 @@ gym leader opens the road north.
 | Evergreen Road, Timberline | Washington's forests | Ashen Peak |
 | **Rainspire** | Seattle | Sound Shore, the Spire |
 
-The bus costs 3 Bones a stop and calls at the valley's town and at every
-city, mountain town and farm along Route 5. The train costs 20 Bones to any city.
-Both only go to places you have already been to.
+The bus costs 3 Bones a stop. It calls at the valley's town, Desert Junction, and every city, mountain
+town and farm along Route 5. The train costs 20 Bones to any city. Both only go to places you have
+already been to.
 
 ## Controls
 

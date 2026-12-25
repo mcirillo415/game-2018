@@ -10,6 +10,7 @@ the game with **placeholder art**, and so are all 20 evolved forms.
 Tick a row once both its pictures are done. Draw over the PNG in
 `game-ui/src/main/resources/com/d3games/gameui/characters/enemies/`, keeping the file name, size (50x50)
 and a white or transparent background. Stats are HP / ATK / DEF at the listed level.
+The area is where each is first met; most also live on the coast.
 
 | Done | Monster | Type | Area | Level | Stats | Role | Evolves into | Pictures |
 |---|---|---|---|---|---|---|---|---|
@@ -41,7 +42,8 @@ and a white or transparent background. Stats are HP / ATK / DEF at the listed le
 - A test battle, and a test catch, save and load.
 - An evolution, if it has one: an entry in `Evolution.java` (level, new name, stat gains), a second
   PNG, and an evolved entry in `EnemyType.java`. It keeps its learnset. Pick a level above the ones it
-  is met at in the wild.
+  is met at in the valley. On the coast, wild monsters are past that level but still not evolved; a caught one
+  evolves the next time it levels up.
 
 ### Variety to aim for
 
@@ -78,7 +80,7 @@ The coast uses the 20 existing monsters at levels 9 to 29.
 - [ ] New monsters for the coast: condors, sea lions, salmon, banana slugs, something big and hairy in the woods
 - [ ] New moves past level 10. Learnsets stop there, but the coast goes on to about level 30
 - [ ] Better items for later shops, such as a stronger Potion
-- [ ] Sprites for the trainers and city leaders, who look like the monster they battle with
+- [ ] Sprites for the trainers and city leaders. They all look like a monster for now, and the valley's eight are all dogs
 - [ ] A ferry at Sound Shore
 - [ ] Let the map editor place signs and bus or train stops. It keeps the ones in the room files, but can't create them.
 
@@ -87,5 +89,4 @@ The coast uses the 20 existing monsters at levels 9 to 29.
 - [ ] Remove the B key battle. It is only there for testing.
 - [ ] Let the map editor add hidden items and quest villagers. It keeps the ones in the room files, but can't create them.
 - [ ] One rare monster with a low encounter chance
-- [ ] Give the trainers some of the new monsters' looks (they all use the dog sprites now)
 - [ ] An Electric type. Static Dog's shock moves count as Normal today.
