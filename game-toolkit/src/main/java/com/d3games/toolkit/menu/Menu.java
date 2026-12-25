@@ -44,19 +44,26 @@ public class Menu implements MenuItem {
 		return selected;
 	}
 
-	/** Moves the cursor up; false if it was already at the top. */
-	public boolean up() {
-		if (selected == 0)
-			return false;
-		selected--;
-		return true;
+	/** Puts the cursor on an item; an index that doesn't exist is ignored. */
+	public void select(int index) {
+		if (index >= 0 && index < items.size())
+			selected = index;
 	}
 
-	/** Moves the cursor down; false if it was already at the bottom. */
+	/** Moves the cursor up, from the top round to the bottom; false if there is nowhere else to go. */
+	public boolean up() {
+		return moveCursor(-1);
+	}
+
+	/** Moves the cursor down, from the bottom round to the top; false if there is nowhere else to go. */
 	public boolean down() {
-		if (selected >= items.size() - 1)
+		return moveCursor(1);
+	}
+
+	private boolean moveCursor(int step) {
+		if (items.size() < 2)
 			return false;
-		selected++;
+		selected = Math.floorMod(selected + step, items.size());
 		return true;
 	}
 

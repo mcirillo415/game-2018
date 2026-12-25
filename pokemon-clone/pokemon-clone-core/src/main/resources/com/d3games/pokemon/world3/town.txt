@@ -171,6 +171,7 @@ s,0,7,9
 t,0,7,9,path
 s,0,7,10
 s,0,7,11
+q,0,7,11,Field Sparrow,1,KEY:Bike,1,I love birds! Catch a Field Sparrow at the Crossroads south of here and show me. You can have my old bike for it!
 s,0,7,12
 o,0,7,13
 t,0,7,13,tree

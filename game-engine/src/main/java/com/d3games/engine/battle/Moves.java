@@ -5,6 +5,9 @@ package com.d3games.engine.battle;
  * side effect, medium moves are dependable, and strong moves (150% and up) cost the user recoil.
  */
 public final class Moves {
+	/** Offered to everyone in battle to build combos with, so it is never learned or put in a slot. */
+	public static final Move GUARD = new Move("Guard", ElementType.NORMAL, 0, 0, 0, 0);
+
 	// Normal
 	public static final Move QUICK_NIP = new Move("Quick Nip", ElementType.NORMAL, 0.6, 0, 0, 0.4, StatusEffect.PARALYSIS, 0.3);
 	public static final Move LEECH_BITE = new Move("Leech Bite", ElementType.NORMAL, 0.7, 0, 0.5, 0);

@@ -39,6 +39,7 @@ final class EnemyTurn {
 
 	/** Passes over the enemy's turn, for when the player dodged it. */
 	static void skip(Battle battle) {
+		battle.guard(0);
 		battle.endTurn();
 		battle.endTurn();
 	}

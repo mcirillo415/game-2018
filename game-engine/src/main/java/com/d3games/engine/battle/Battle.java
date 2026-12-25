@@ -14,6 +14,9 @@ public class Battle {
 	private static final double PARALYSIS_SKIP_CHANCE = 0.25;
 	private static final int MAX_STAT_STAGE = 3;
 	private static final double STAT_STAGE_STEP = 0.25;
+	/** What a combo keeps of its strength each time it is used again in a row, and the least it can fall to. */
+	private static final double REPEAT_STRENGTH = 0.85;
+	private static final double LEAST_STRENGTH = 0.5;
 
 	private final Party party;
 	private final Combatant enemy;
@@ -28,6 +31,12 @@ public class Battle {
 	private boolean lastEnemyActionSkippedByParalysis;
 	/** Raised and lowered stats. Kept here, not on the combatants, so they end with the battle. */
 	private final Map<Combatant, Map<Stat, Integer>> statStages = new HashMap<Combatant, Map<Stat, Integer>>();
+	/** Where the bag's cursor was left, so it opens there next time in this battle. */
+	private int lastBagIndex;
+	private List<String> lastCombo = Collections.emptyList();
+	private int comboRepeats;
+	/** The share of the enemy's next hit the player blocks. */
+	private double block;
 
 	public Battle(Party party, Combatant enemy) {
 		this(party, enemy, true);
@@ -106,9 +115,44 @@ public class Battle {
 	}
 
 	public void playerAttack(int damage, Move move) {
+		playerHit(damage, move, false);
+		finishPlayerActions();
+	}
+
+	/** The combo these moves make right now, weaker if it is being repeated. */
+	public Combo combine(List<Move> moves) {
+		double strength = 1;
+		if (comboKey(moves).equals(lastCombo))
+			strength = Math.max(LEAST_STRENGTH, Math.pow(REPEAT_STRENGTH, comboRepeats));
+		return new Combo(moves, strength);
+	}
+
+	/** Remembers a combo as the last one used, so that using it again wears it down. */
+	public void recordCombo(List<Move> moves) {
+		List<String> key = comboKey(moves);
+		comboRepeats = key.equals(lastCombo) ? comboRepeats + 1 : 1;
+		lastCombo = key;
+	}
+
+	/** The same moves in another order are still the same combo. */
+	private static List<String> comboKey(List<Move> moves) {
+		List<String> names = new ArrayList<String>();
+		for (Move move : moves)
+			names.add(move.getName());
+		Collections.sort(names);
+		return names;
+	}
+
+	/** Softens the enemy's next hit, and makes its side effects less likely, by this share. */
+	public void guard(double share) {
+		block = share;
+	}
+
+	/** Lands one hit. Follow the last of a turn's hits and effects with finishPlayerActions. */
+	public void playerHit(int damage, Move move, boolean ignoreDefense) {
 		ensureActive();
 		Combatant player = party.getActive();
-		int actualDamage = applyDefense(damage, enemy);
+		int actualDamage = ignoreDefense ? damage : applyDefense(damage, enemy);
 		System.out.printf("%s attacks %s for %d damage.%n",
 				player.getName(), enemy.getName(), actualDamage);
 		enemy.takeDamage(actualDamage);
@@ -117,16 +161,24 @@ public class Battle {
 		if (move != null)
 			applyMoveStatus(move, enemy);
 		resolveEnemyOutcome(player);
-		applyEnemyStatusDamage(player);
+	}
+
+	/** Lets poison or burn take its toll on the enemy, once per turn. */
+	public void finishPlayerActions() {
+		applyEnemyStatusDamage(party.getActive());
 	}
 
 	/** Uses the active member's status move on this turn, returning a description of what it did. */
 	public String playerStatusMove(Move move) {
-		ensureActive();
-		Combatant player = party.getActive();
-		String effect = applyStatusMove(move, player, enemy);
-		applyEnemyStatusDamage(player);
+		String effect = playerEffect(move);
+		finishPlayerActions();
 		return effect;
+	}
+
+	/** As playerStatusMove, but as only a part of the turn. */
+	public String playerEffect(Move move) {
+		ensureActive();
+		return applyStatusMove(move, party.getActive(), enemy);
 	}
 
 	/** What each party member who can still battle gets for a win without having fought. */
@@ -178,6 +230,7 @@ public class Battle {
 			else
 				enemyDamagingMove(move, player);
 		}
+		block = 0;
 
 		if (isActive() && party.getActive() == player) {
 			int statusDamage = player.applyStatusDamage();
@@ -193,7 +246,9 @@ public class Battle {
 		double effectiveness = TypeChart.getMultiplier(move.getElementType(), player.getElementType());
 		int rawDamage = Math.max(1, (int) Math.round(enemy.getAttackPower() * move.getDamageMultiplier()
 				* effectiveness * getStatMultiplier(enemy, Stat.ATTACK)));
-		int actualDamage = applyDefense(rawDamage, player);
+		int actualDamage = Math.max(1, (int) Math.round(applyDefense(rawDamage, player) * (1 - block)));
+		if (block > 0)
+			lastEnemyMoveEffect = " " + player.getName() + " blocked some of it!";
 		System.out.printf("%s used %s!%n", enemy.getName(), move.getName());
 		System.out.printf("%s attacks %s for %d damage.%n",
 				enemy.getName(), player.getName(), actualDamage);
@@ -297,7 +352,8 @@ public class Battle {
 			return;
 		if (target.isFainted() || target.getStatus() != StatusEffect.NONE)
 			return;
-		if (Math.random() < move.getStatusChance()) {
+		double chance = target == enemy ? move.getStatusChance() : move.getStatusChance() * (1 - block);
+		if (Math.random() < chance) {
 			target.setStatus(move.getInflictedStatus());
 			System.out.printf("%s was afflicted with %s!%n", target.getName(), move.getInflictedStatus());
 		}
@@ -313,5 +369,13 @@ public class Battle {
 			throw new IllegalArgumentException("Damage cannot be negative");
 		int reduced = (int) Math.round(damage / getStatMultiplier(target, Stat.DEFENSE));
 		return Math.max(1, reduced - target.getDefense());
+	}
+
+	public int getLastBagIndex() {
+		return lastBagIndex;
+	}
+
+	public void setLastBagIndex(int index) {
+		lastBagIndex = index;
 	}
 }

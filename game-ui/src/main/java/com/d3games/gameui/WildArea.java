@@ -10,14 +10,20 @@ import com.d3games.engine.battle.Combatant;
  * makes it more common.
  */
 public enum WildArea {
-	CROSSROADS(1, 2, EnemyType.WILD_DOG, EnemyType.WILD_DOG, EnemyType.WATER_DOG),
-	PEBBLE_PATH(1, 3, EnemyType.WILD_DOG, EnemyType.WILD_DOG, EnemyType.STATIC_DOG),
-	EMBER_RIDGE(2, 3, EnemyType.ANGRY_DOG, EnemyType.ANGRY_DOG, EnemyType.ANGRY_DOG, EnemyType.WILD_DOG),
-	FROSTBITE_PASS(3, 4, EnemyType.ICE_DOG, EnemyType.ICE_DOG, EnemyType.ICE_DOG, EnemyType.WATER_DOG),
-	TORRENT_FALLS(4, 5, EnemyType.WATER_DOG, EnemyType.WATER_DOG, EnemyType.WATER_DOG, EnemyType.STATIC_DOG),
-	FANG_FOREST(5, 6, EnemyType.WILD_DOG, EnemyType.WILD_DOG, EnemyType.WILD_DOG, EnemyType.STATIC_DOG),
-	BLAZE_CANYON(6, 7, EnemyType.ANGRY_DOG, EnemyType.ANGRY_DOG, EnemyType.ANGRY_DOG, EnemyType.STATIC_DOG),
-	GLACIER_CAVE(7, 8, EnemyType.ICE_DOG, EnemyType.ICE_DOG, EnemyType.ICE_DOG, EnemyType.WATER_DOG);
+	CROSSROADS(1, 2, EnemyType.WILD_DOG, EnemyType.FIELD_SPARROW, EnemyType.FIELD_SPARROW, EnemyType.WATER_DOG),
+	PEBBLE_PATH(1, 3, EnemyType.PEBBLE_MOLE, EnemyType.PEBBLE_MOLE, EnemyType.WILD_DOG, EnemyType.STATIC_DOG),
+	EMBER_RIDGE(2, 3, EnemyType.ANGRY_DOG, EnemyType.ANGRY_DOG, EnemyType.CINDER_MOUSE,
+			EnemyType.CINDER_MOUSE, EnemyType.EMBER_BEETLE, EnemyType.WILD_DOG),
+	FROSTBITE_PASS(3, 4, EnemyType.ICE_DOG, EnemyType.ICE_DOG, EnemyType.SNOW_HARE,
+			EnemyType.SNOW_HARE, EnemyType.FROST_OWL, EnemyType.WATER_DOG),
+	TORRENT_FALLS(4, 5, EnemyType.WATER_DOG, EnemyType.PUDDLE_FROG, EnemyType.PUDDLE_FROG,
+			EnemyType.RIVER_OTTER, EnemyType.SHELL_CRAB, EnemyType.STATIC_DOG),
+	FANG_FOREST(5, 6, EnemyType.WILD_DOG, EnemyType.WILD_DOG, EnemyType.THORN_BOAR,
+			EnemyType.THORN_BOAR, EnemyType.STATIC_DOG),
+	BLAZE_CANYON(6, 7, EnemyType.ANGRY_DOG, EnemyType.ANGRY_DOG, EnemyType.MAGMA_TOAD,
+			EnemyType.MAGMA_TOAD, EnemyType.BLAZE_HAWK, EnemyType.STATIC_DOG),
+	GLACIER_CAVE(7, 8, EnemyType.ICE_DOG, EnemyType.ICE_DOG, EnemyType.STORM_EEL,
+			EnemyType.ICE_GOLEM, EnemyType.GLACIER_BEAR, EnemyType.WATER_DOG);
 
 	private static final Random RANDOM = new Random();
 

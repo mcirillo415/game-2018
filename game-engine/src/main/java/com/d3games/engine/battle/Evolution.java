@@ -18,6 +18,21 @@ public final class Evolution {
 		add("Wild Dog", 6, "Dire Wolf", 35, 6, 1);
 		add("Water Dog", 6, "Tide Hound", 35, 4, 3);
 		add("Static Dog", 7, "Thunder Hound", 20, 7, 3);
+		add("Pebble Mole", 5, "Boulder Mole", 35, 4, 3);
+		add("Field Sparrow", 5, "Gale Falcon", 20, 8, 1);
+		add("Thorn Boar", 8, "Bramble Tusker", 35, 7, 2);
+		add("Cinder Mouse", 5, "Wildfire Rat", 15, 9, 1);
+		add("Ember Beetle", 7, "Furnace Beetle", 30, 4, 4);
+		add("Magma Toad", 9, "Volcano Toad", 40, 5, 3);
+		add("Blaze Hawk", 9, "Solar Hawk", 20, 9, 1);
+		add("Puddle Frog", 7, "Lagoon Frog", 35, 4, 3);
+		add("River Otter", 7, "Rapids Otter", 25, 7, 2);
+		add("Shell Crab", 8, "Fortress Crab", 30, 4, 5);
+		add("Storm Eel", 10, "Tempest Eel", 25, 8, 2);
+		add("Snow Hare", 6, "Blizzard Hare", 20, 8, 1);
+		add("Frost Owl", 7, "Aurora Owl", 30, 5, 3);
+		add("Ice Golem", 10, "Glacier Golem", 40, 4, 5);
+		add("Glacier Bear", 10, "Polar Titan", 35, 7, 3);
 	}
 
 	private final String fromName;

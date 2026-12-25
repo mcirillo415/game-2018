@@ -49,6 +49,24 @@ public class ImageResources {
 	
 	private static final Image BOULDER = new SimpleImage(getURL("characters/boulder.png")).getImage();
 
+	private static final Map<Direction, SpriteAnimation> BIKE = new HashMap<>();
+	static {
+		SpriteAnimation front = bike("bikeFront.png");
+		BIKE.put(Direction.DOWN, front);
+		BIKE.put(Direction.UP, front);
+		BIKE.put(Direction.LEFT, bike("bikeLeft.png"));
+		BIKE.put(Direction.RIGHT, bike("bikeRight.png"));
+	}
+
+	private static SpriteAnimation bike(String fileName) {
+		return SpriteAnimation.fromSheet(getURL("characters/player/animations/" + fileName), 50, 60);
+	}
+
+	/** The bike alone, to be drawn over the player's legs. */
+	public static Image getBikeImage(Direction facing, long nowMillis, boolean moving) {
+		return BIKE.get(facing).getFrame(moving ? nowMillis : 0);
+	}
+
 	public static Image getBoulderImage() {
 		return BOULDER;
 	}

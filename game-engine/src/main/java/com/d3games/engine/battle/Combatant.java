@@ -21,6 +21,7 @@ public class Combatant {
 
 	private String name;
 	private int maximumHealth;
+	private List<Move> lastCombo = Collections.emptyList();
 	private int attackPower;
 	private int defense;
 	private int health;
@@ -74,6 +75,15 @@ public class Combatant {
 				Math.max(0, defense + levels * LEVEL_UP_DEFENSE_GAIN), level);
 	}
 
+	/** The moves of the last combo this creature used, or none. Not saved. */
+	public List<Move> getLastCombo() {
+		return lastCombo;
+	}
+
+	public void setLastCombo(List<Move> moves) {
+		lastCombo = Collections.unmodifiableList(new ArrayList<Move>(moves));
+	}
+
 	public Combatant(Combatant other) {
 		this.name = other.name;
 		this.maximumHealth = other.maximumHealth;
@@ -87,6 +97,7 @@ public class Combatant {
 		this.moves = new ArrayList<Move>(other.moves);
 		this.knownMoves = new ArrayList<Move>(other.knownMoves);
 		this.status = other.status;
+		this.lastCombo = other.lastCombo;
 	}
 
 	public String getName() {

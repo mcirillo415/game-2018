@@ -51,6 +51,11 @@ public class GameMap {
 		return theme;
 	}
 
+	/** Buildings, as opposed to the open air and caves. */
+	public boolean isIndoors() {
+		return "wood".equals(theme) || "stone".equals(theme);
+	}
+
 	public void setTheme(String theme) {
 		this.theme = theme;
 	}

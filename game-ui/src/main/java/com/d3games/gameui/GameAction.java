@@ -10,6 +10,8 @@ public enum GameAction implements BindableAction {
 	MOVE_RIGHT("move.right", "RIGHT"),
 	CONFIRM("confirm", "SPACE"),
 	MENU("menu", "P"),
+	RUN("run", "SHIFT"),
+	BIKE("bike", "C"),
 	BATTLE("battle", "B");
 
 	private final String configName;

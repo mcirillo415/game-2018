@@ -3,6 +3,8 @@ package com.d3games.engine.menu;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 
+import java.util.Collections;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -87,10 +89,10 @@ public class EnemyTurnTest {
 	@Test
 	public void faintingAndLosingAreReported() {
 		fight(100);
-		assertEquals("Tackle selected. Foe used Tackle! Lead fainted! Backup was sent out!",
-				new AttackMoveItem(lead.getMoves().get(0)).trigger().getMessage());
+		assertEquals("Triple Tackle! Foe used Tackle! Lead fainted! Backup was sent out!",
+				new ComboAttack(Collections.nCopies(3, lead.getMoves().get(0))).trigger().getMessage());
 		assertSame(backup, game.getBattle().getPlayer());
-		assertEquals("Tackle selected. Foe used Tackle! Backup was defeated!",
-				new AttackMoveItem(backup.getMoves().get(0)).trigger().getMessage());
+		assertEquals("Triple Tackle! Foe used Tackle! Backup was defeated!",
+				new ComboAttack(Collections.nCopies(3, backup.getMoves().get(0))).trigger().getMessage());
 	}
 }

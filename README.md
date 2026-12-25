@@ -7,6 +7,7 @@ and raise creatures, and beat eight trainers to become the Champion.
 
 - Themed areas, each with its own wild creatures
 - Turn-based battles with Normal, Fire, Water and Ice types
+- Combo battles: pick three moves and they merge into one attack, status or guard
 - Creatures that level up, learn moves and evolve
 - A shop, a storage box, hidden items and villagers with requests
 - A map editor
@@ -30,6 +31,8 @@ the folder the game is started from. Add `--skip-title` to go straight into the 
 | Arrow keys | Move, and choose in menus |
 | Space | Talk, interact, confirm |
 | P | Open or close the menu |
+| Shift (hold) | Run |
+| C | Get on or off the bike, once you have it |
 | Left arrow | Go back in menus |
 
 The keys can be changed in `game-ui/src/main/resources/com/d3games/gameui/keybindings.properties`.

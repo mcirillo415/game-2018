@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Collections;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -37,8 +39,7 @@ public class MoveMenusTest {
 		slots.down();
 		Menu known = slots.triggerSelected().getMenu();
 		assertTrue(known.getDisplayNames().contains("Howl"));
-		while (known.down())
-			;
+		known.up(); // loops round to the last item
 		assertSame(Moves.HOWL, ((MovePreview) known).getSelectedMove());
 		assertSame(slots, known.triggerSelected().getMenu());
 		assertEquals("2. Howl", slots.getDisplayNames().get(1));
@@ -51,7 +52,7 @@ public class MoveMenusTest {
 		player.setExperience(player.getExperienceToNextLevel() - 1);
 		Battle battle = new Battle(GameManager.getInstance().getParty(), new Combatant("E", 1, 1, 0));
 		GameManager.getInstance().setBattle(battle);
-		String message = new AttackMoveItem(Moves.TACKLE).trigger().getMessage();
+		String message = new ComboAttack(Collections.nCopies(3, Moves.TACKLE)).trigger().getMessage();
 		assertTrue(message, message.contains("Learned Howl! Assign it from the Party menu."));
 	}
 
@@ -59,8 +60,8 @@ public class MoveMenusTest {
 	public void statusMoveFromTheAttackMenuReportsItsEffect() {
 		Battle battle = new Battle(GameManager.getInstance().getParty(), new Combatant("E", 10, 1, 0));
 		GameManager.getInstance().setBattle(battle);
-		String message = new AttackMoveItem(Moves.HOWL).trigger().getMessage();
-		assertEquals("Howl selected. Player's attack rose! E used Tackle!", message);
+		String message = new ComboAttack(Collections.nCopies(3, Moves.HOWL)).trigger().getMessage();
+		assertEquals("Full Focus! Player's attack rose! E used Tackle!", message);
 		assertEquals(10, battle.getEnemy().getHealth());
 	}
 }

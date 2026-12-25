@@ -9,6 +9,7 @@ import org.junit.Test;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.item.KeyRing;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.item.Reward;
 
@@ -71,5 +72,15 @@ public class HiddenItemAndQuestTest {
 		assertTrue(villager.prompt().startsWith("Wow, a real Ice Dog!"));
 		assertEquals(bones + 5, game.getWallet().getBalance());
 		assertEquals(2, game.getParty().getMembers().size());
+	}
+
+	@Test
+	public void questAcceptsTheEvolvedFormAndCanGiveTheBike() {
+		map.add(new Space(), 0, 0);
+		QuestNPC villager = new QuestNPC(map.get(0, 0), "Field Sparrow", 1, new Reward("KEY:Bike", 1), "Show me!");
+		game.getParty().add(new Combatant("Gale Falcon", 10, 1, 1));
+		assertEquals("Show me!", villager.prompt());
+		assertTrue(villager.prompt().contains("the Bike"));
+		assertTrue(game.getKeyRing().has(KeyRing.BIKE));
 	}
 }

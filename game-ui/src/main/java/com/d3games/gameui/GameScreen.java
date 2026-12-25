@@ -13,6 +13,8 @@ import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Toolkit;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +28,9 @@ import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Evolution;
 import com.d3games.engine.battle.Growth;
 import com.d3games.engine.battle.Learnset;
+import com.d3games.engine.battle.Combo;
 import com.d3games.engine.battle.Move;
+import com.d3games.engine.battle.MoveKind;
 import com.d3games.engine.battle.StatusEffect;
 import com.d3games.engine.map.Boulder;
 import com.d3games.engine.map.Direction;
@@ -34,6 +38,8 @@ import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.Unit;
 import com.d3games.engine.menu.MemberStatsMenu;
+import com.d3games.engine.menu.ComboMenu;
+import com.d3games.engine.menu.ComboPreview;
 import com.d3games.engine.menu.MovePreview;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.menu.Menu;
@@ -72,6 +78,8 @@ public class GameScreen extends JPanel {
 	private static final int IDLE_BOB_AMPLITUDE_PX = 2;
 	private static final int ATTACK_LUNGE_WINDOW_MS = 300;
 	private static final int ATTACK_LUNGE_PX = 18;
+	/** How far the player sits above the ground when riding. */
+	private static final int BIKE_SEAT_PX = 8;
 	private static final int LEDGE_HOP_PX = 20;
 	private static final int HURT_FLASH_MS = 300;
 
@@ -95,6 +103,12 @@ public class GameScreen extends JPanel {
 		keys = controller.getKeyBindings();
 		addKeyListener(controller);
 		setFocusable(true);
+		addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusLost(FocusEvent e) {
+				controller.releaseAllKeys();
+			}
+		});
 		setBackground(Color.BLACK);
 		setDoubleBuffered(true);
 		animationTimer = new Timer(ANIMATION_TICK_MS, e -> {
@@ -259,7 +273,8 @@ public class GameScreen extends JPanel {
 
 	private String worldHint() {
 		return arrowsHint() + " Move   " + keys.keyName(GameAction.CONFIRM) + " Interact   "
-				+ keys.keyName(GameAction.MENU) + " Menu";
+				+ keys.keyName(GameAction.MENU) + " Menu   " + keys.keyName(GameAction.RUN) + " Run"
+				+ (controller.hasBike() ? "   " + keys.keyName(GameAction.BIKE) + " Bike" : "");
 	}
 
 	private String menuHint() {
@@ -407,12 +422,24 @@ public class GameScreen extends JPanel {
 		boolean walking = controller.isSliding(now)
 				|| now - controller.getLastMoveAtMillis() < WALK_ANIMATION_WINDOW_MS;
 		int playerBob = walking ? -walkBobOffset(now) : idleBobOffset(now, 0);
-		if (controller.getSlideDistance() > 1)
+		boolean riding = controller.isRiding();
+		if (riding)
+			playerBob = 0;
+		if (remaining > 0 && controller.getSlideDistance() > 1)
 			playerBob = -(int) Math.round(Math.sin(remaining * Math.PI) * LEDGE_HOP_PX);
 		int playerX = SCENE_X + centerCol * TILE;
 		int playerY = SCENE_Y + centerRow * TILE;
 		Ui.groundShadow(g2d, playerX + TILE / 2, playerY + TILE - 5, 30, 8);
-		g2d.drawImage(ImageResources.getImage(player, now, walking), playerX, playerY + playerBob, TILE, TILE, this);
+		if (riding) {
+			g2d.drawImage(ImageResources.getImage(player), playerX, playerY + playerBob - BIKE_SEAT_PX, TILE, TILE, this);
+			g2d.drawImage(ImageResources.getBikeImage(player.getGaze(), now, walking), playerX, playerY + playerBob,
+					TILE, TILE, this);
+		} else {
+			// The legs move faster when running.
+			long stride = controller.getSlideSpeed() == MoveSpeed.RUN ? now * 3 / 2 : now;
+			g2d.drawImage(ImageResources.getImage(player, stride, walking), playerX, playerY + playerBob, TILE, TILE,
+					this);
+		}
 
 		long sinceHurt = now - controller.getPartyHurtAtMillis();
 		if (sinceHurt < HURT_FLASH_MS) {
@@ -462,7 +489,7 @@ public class GameScreen extends JPanel {
 			paintMenuPanel(g2d, menu);
 		if (menu instanceof MovePreview && controller.getMessage() == null) {
 			Ui.panel(g2d, SCENE_X, BOTTOM_Y, SCENE_W, BOTTOM_H);
-			paintMoveDetails(g2d, ((MovePreview) menu).getSelectedMove(), SCENE_X + 16, BOTTOM_Y + 26);
+			paintMoveDetails(g2d, ((MovePreview) menu).getSelectedMove(), SCENE_X + 16, BOTTOM_Y + 26, 4);
 		} else {
 			paintMessageOrHint(g2d, BOTTOM_Y, SCENE_W, menuHint());
 		}
@@ -682,8 +709,8 @@ public class GameScreen extends JPanel {
 		g2d.setFont(Ui.BODY);
 		if (message != null) {
 			Ui.wrappedText(g2d, message, SCENE_X + 16, BOTTOM_Y + 26, leftW - 32, BOTTOM_H - 20);
-		} else if (menu instanceof MovePreview) {
-			paintMoveDetails(g2d, ((MovePreview) menu).getSelectedMove(), SCENE_X + 16, BOTTOM_Y + 26);
+		} else if (menu instanceof ComboPreview) {
+			paintComboPreview(g2d, menu, SCENE_X + 12, BOTTOM_Y + 9, leftW - 24);
 		} else if (battle != null) {
 			g2d.setFont(Ui.HEADING);
 			Ui.shadowedText(g2d, "What will", SCENE_X + 16, BOTTOM_Y + 44, Ui.TEXT);
@@ -694,10 +721,45 @@ public class GameScreen extends JPanel {
 		g2d.setFont(Ui.BODY);
 		List<String> items = menu.getDisplayNames();
 		Ui.menuList(g2d, items, menu.getSelectedIndex(), menuX + 8, BOTTOM_Y + 8, BATTLE_MENU_W - 16, BOTTOM_H - 16,
-				23);
+				menu instanceof ComboMenu ? 18 : 23);
 	}
 
-	private void paintMoveDetails(Graphics2D g2d, Move move, int x, int y) {
+	/** The three slots being filled, over what the move under the cursor or the finished combo does. */
+	private void paintComboPreview(Graphics2D g2d, Menu menu, int x, int y, int w) {
+		List<Move> picks = ((ComboPreview) menu).getPicks();
+		int gap = 5;
+		int slotW = (w - gap * (Combo.SIZE - 1)) / Combo.SIZE;
+		g2d.setFont(Ui.SMALL);
+		for (int i = 0; i < Combo.SIZE; i++) {
+			int slotX = x + i * (slotW + gap);
+			boolean filled = i < picks.size();
+			g2d.setColor(filled ? BattleStyle.elementColor(picks.get(i).getElementType()) : new Color(255, 255, 255, 18));
+			g2d.fillRoundRect(slotX, y, slotW, 18, 8, 8);
+			g2d.setColor(i == picks.size() ? Ui.ACCENT : new Color(255, 255, 255, 70));
+			g2d.drawRoundRect(slotX, y, slotW, 18, 8, 8);
+			Ui.centeredText(g2d, filled ? picks.get(i).getName() : String.valueOf(i + 1), slotX + slotW / 2, y + 13,
+					filled ? Color.WHITE : Ui.TEXT_DIM);
+		}
+
+		Combo combo = ((ComboPreview) menu).getCombo();
+		if (combo == null) {
+			paintMoveDetails(g2d, ((MovePreview) menu).getSelectedMove(), x + 4, y + 37, 3);
+			return;
+		}
+		g2d.setFont(Ui.HEADING);
+		Ui.shadowedText(g2d, combo.getName(), x + 4, y + 37, Color.WHITE);
+		int tagX = x + 14 + g2d.getFontMetrics().stringWidth(combo.getName());
+		if (!combo.getHits().isEmpty())
+			tagX += Ui.tag(g2d, combo.getElementType().name(), tagX, y + 36, BattleStyle.elementColor(combo.getElementType())) + 5;
+		if (combo.isTired())
+			Ui.tag(g2d, "TIRED", tagX, y + 36, new Color(170, 40, 40));
+		g2d.setFont(Ui.BODY);
+		List<String> lines = combo.describe();
+		for (int i = 0; i < lines.size() && i < 3; i++)
+			Ui.shadowedText(g2d, lines.get(i), x + 4, y + 56 + i * Ui.LINE_HEIGHT, Ui.TEXT_DIM);
+	}
+
+	private void paintMoveDetails(Graphics2D g2d, Move move, int x, int y, int maxLines) {
 		g2d.setFont(Ui.HEADING);
 		Ui.shadowedText(g2d, move.getName(), x, y, Color.WHITE);
 		int nameWidth = g2d.getFontMetrics().stringWidth(move.getName());
@@ -706,7 +768,8 @@ public class GameScreen extends JPanel {
 		g2d.setFont(Ui.BODY);
 		List<String> effects = new ArrayList<String>();
 		String tier = Ui.capitalize(move.getTier().name());
-		effects.add(move.isStatusMove() ? tier + " move"
+		effects.add(move.getKind() == MoveKind.GUARD ? "Blocks part of the next hit"
+				: move.isStatusMove() ? tier + " move"
 				: tier + "  ·  Power " + Math.round(move.getDamageMultiplier() * 100) + "%");
 		if (move.getHealFraction() > 0)
 			effects.add("Restores " + Math.round(move.getHealFraction() * 100) + "% of max HP");
@@ -725,7 +788,7 @@ public class GameScreen extends JPanel {
 			effects.add("Takes " + Math.round(move.getRecoilFraction() * 100) + "% recoil");
 		if (move.getEvadeChance() > 0)
 			effects.add(Math.round(move.getEvadeChance() * 100) + "% chance to dodge back");
-		for (int i = 0; i < effects.size() && i < 4; i++)
+		for (int i = 0; i < effects.size() && i < maxLines; i++)
 			Ui.shadowedText(g2d, effects.get(i), x, y + 22 + i * Ui.LINE_HEIGHT, Ui.TEXT_DIM);
 	}
 

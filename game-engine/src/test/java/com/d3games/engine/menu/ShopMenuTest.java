@@ -10,8 +10,7 @@ public class ShopMenuTest {
 	@Test
 	public void lastOptionExitsTheShop() {
 		ShopMenu shop = new ShopMenu();
-		while (shop.down())
-			continue;
+		shop.up(); // loops round to the last item
 		assertEquals("Exit", shop.getDisplayNames().get(shop.getSelectedIndex()));
 		assertTrue(shop.triggerSelected().isClose());
 	}

@@ -26,7 +26,7 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 ### game-ui (Rendering & Input)
 - **GameScreen**: Swing `JPanel` that only paints — the world map, menus, battle screen, and game-over screen. Holds no game state itself; reads everything from `GameController` via getters each `paint()` call
 - **GameController**: `KeyAdapter` that owns all game session state (`gameMode`, `activeMenu`, `battle`, `player`, `message`) and processes key presses. Runs an `onChange` callback (`GameScreen::repaint`) after each key press
-- **KeyBindings / GameAction**: `KeyBindings` (in `game-toolkit`; the instance is owned by `GameController`) loads `keybindings.properties` from the classpath and resolves a raw key code to a `GameAction` enum value (`MOVE_UP/DOWN/LEFT/RIGHT`, `CONFIRM`, `MENU`, `BATTLE`); `GameController` branches on the resolved action, never on raw `KeyEvent` codes
+- **KeyBindings / GameAction**: `KeyBindings` (in `game-toolkit`; the instance is owned by `GameController`) loads `keybindings.properties` from the classpath and resolves a raw key code to a `GameAction` enum value (`MOVE_UP/DOWN/LEFT/RIGHT`, `CONFIRM`, `MENU`, `RUN`, `BIKE`, `BATTLE`); `GameController` branches on the resolved action, never on raw `KeyEvent` codes
 - **Camera System**: Player-fixed viewport shows 5x5 tile area around player (not full map)
 - **TileArt**: draws each map tile as the room theme's ground plus the tile's style, and fills the area beyond a room's edge
 - **Image Resources**: `ImageResources` maps characters to sprites, and `EnemyType` values to battle sprites (`getBattleEnemyImage(EnemyType)`)
@@ -116,7 +116,12 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 - Creatures evolve inside `Combatant.levelUp()`, following the `Evolution` table (level, new name, stat gains). Evolved forms share the earlier form's learnset and need their own `EnemyType` entry for a sprite
 - Trainers (`TrainerType`) have fixed movesets instead of a learnset
 - Stat raises and drops are held by `Battle`, so they end with it
-- `AttackMoveItem` applies `TypeChart.getMultiplier(move.getElementType(), enemy.getElementType())` to damage automatically
+- `ComboAttack` applies `TypeChart` to each hit automatically. Only the player uses combos; enemies still use single moves
+
+**Changing combos**:
+- The player's attack is always three picks. `Combo` turns them into hits, effects and a block according to how many are strikes, status moves or `Moves.GUARD` (`Move.getKind()`), and holds all the balancing numbers
+- `Battle.combine(moves)` gives the combo at its current strength: using the same three moves again in a row weakens it
+- `ComboMenu` collects the picks and `ComboConfirmMenu` shows the result; both are a `ComboPreview`, which `GameScreen` draws
 
 **Changing wild encounters**:
 - `WildArea` lists the species and level range for each room, by room name. `Combatant.atLevel()` scales stats without evolving
@@ -146,7 +151,9 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 - **EVOLUTION**: The evolution scene, shown after a battle; CONFIRM leaves it once the new form is revealed
 - **GAME_OVER**: Entered when the player's HP hits 0; CONFIRM heals the player and returns to WORLD_MAP
 
-**Key bindings are configurable**, not hardcoded: `game-ui/src/main/resources/com/d3games/gameui/keybindings.properties` maps `move.up`/`move.down`/`move.left`/`move.right`/`confirm`/`menu`/`battle` to `KeyEvent.VK_*` names. Defaults are UP/DOWN/LEFT/RIGHT/SPACE/P/B.
+**Key bindings are configurable**, not hardcoded: `game-ui/src/main/resources/com/d3games/gameui/keybindings.properties` maps `move.up`/`move.down`/`move.left`/`move.right`/`confirm`/`menu`/`run`/`bike`/`battle` to `KeyEvent.VK_*` names. Defaults are UP/DOWN/LEFT/RIGHT/SPACE/P/SHIFT/C/B.
+
+**Move speeds**: `MoveSpeed` (in `game-ui`) sets the milliseconds per tile for walking, running (RUN held) and the bike (BIKE toggles it). The bike is a `KeyRing` entry, `KeyRing.BIKE`, so it is saved with the keys. It is put away where `GameMap.isIndoors()`, and pushing a boulder is always at walking speed
 
 ## Known Quirks
 

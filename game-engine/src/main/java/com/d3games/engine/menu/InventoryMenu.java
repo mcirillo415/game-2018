@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.d3games.engine.GameManager;
+import com.d3games.engine.battle.Battle;
 import com.d3games.engine.item.ItemType;
 import com.d3games.toolkit.menu.Menu;
 import com.d3games.toolkit.menu.MenuItem;
+import com.d3games.toolkit.menu.MenuResult;
 
 public class InventoryMenu extends Menu {
 	private final List<ItemType> types = new ArrayList<ItemType>();
@@ -16,6 +18,18 @@ public class InventoryMenu extends Menu {
 		add(ItemType.POTION, new PotionItem());
 		add(ItemType.POKEBALL, new CatchItem());
 		add(ItemType.REVIVE, new ReviveItem());
+		Battle battle = GameManager.getInstance().getBattle();
+		if (battle != null && battle.isActive())
+			select(battle.getLastBagIndex());
+	}
+
+	/** Remembered for the rest of the battle, so throwing another Pokeball is quick. */
+	@Override
+	public MenuResult triggerSelected() {
+		Battle battle = GameManager.getInstance().getBattle();
+		if (battle != null && battle.isActive())
+			battle.setLastBagIndex(getSelectedIndex());
+		return super.triggerSelected();
 	}
 
 	private void add(ItemType type, MenuItem item) {

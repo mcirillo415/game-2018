@@ -1,48 +1,47 @@
 # TODO
 
-## More monsters
+## Monsters
 
-**Goal: 15 new monsters, for 20 in total, 5 of each type.** That gives each of the 8 areas with tall
-grass about 2-3 monsters of its own. There are 5 today, all dogs: 2 Normal, 1 Fire, 1 Water, 1 Ice.
+There are 20, 5 of each type, and every one evolves. The 5 dogs have finished art. The 15 below are in
+the game with **placeholder art**, and so are all 20 evolved forms.
 
-If 15 is too many to start with, make the ones marked **first**: 6 monsters, with something new in 6 areas.
+### Placeholder art to replace
 
-### Monsters to make
+Tick a row once both its pictures are done. Draw over the PNG in
+`game-ui/src/main/resources/com/d3games/gameui/characters/enemies/`, keeping the file name, size (50x50)
+and a white or transparent background. Stats are HP / ATK / DEF at the listed level.
 
-Names, levels and stats are starting suggestions. Stats are HP / ATK / DEF at the listed level.
+| Done | Monster | Type | Area | Level | Stats | Role | Evolves into | Pictures |
+|---|---|---|---|---|---|---|---|---|
+| [ ] | Pebble Mole | Normal | Pebble Path | 1 | 85 / 8 / 2 | Tank | Boulder Mole (level 5) | `pebbleMole.png`, `boulderMole.png` |
+| [ ] | Field Sparrow | Normal | Crossroads | 2 | 65 / 11 / 0 | Trickster | Gale Falcon (level 5) | `fieldSparrow.png`, `galeFalcon.png` |
+| [ ] | Thorn Boar | Normal | Fang Forest | 5 | 105 / 18 / 3 | Bruiser | Bramble Tusker (level 8) | `thornBoar.png`, `brambleTusker.png` |
+| [ ] | Cinder Mouse | Fire | Ember Ridge | 2 | 65 / 12 / 0 | Glass cannon | Wildfire Rat (level 5) | `cinderMouse.png`, `wildfireRat.png` |
+| [ ] | Ember Beetle | Fire | Ember Ridge | 3 | 85 / 10 / 5 | Tank | Furnace Beetle (level 7) | `emberBeetle.png`, `furnaceBeetle.png` |
+| [ ] | Magma Toad | Fire | Blaze Canyon | 6 | 130 / 16 / 6 | Tank | Volcano Toad (level 9) | `magmaToad.png`, `volcanoToad.png` |
+| [ ] | Blaze Hawk | Fire | Blaze Canyon | 7 | 95 / 25 / 2 | Glass cannon | Solar Hawk (level 9) | `blazeHawk.png`, `solarHawk.png` |
+| [ ] | Puddle Frog | Water | Torrent Falls | 3 | 90 / 10 / 2 | Healer | Lagoon Frog (level 7) | `puddleFrog.png`, `lagoonFrog.png` |
+| [ ] | River Otter | Water | Torrent Falls | 4 | 80 / 15 / 2 | Trickster | Rapids Otter (level 7) | `riverOtter.png`, `rapidsOtter.png` |
+| [ ] | Shell Crab | Water | Torrent Falls | 5 | 95 / 13 / 8 | Tank | Fortress Crab (level 8) | `shellCrab.png`, `fortressCrab.png` |
+| [ ] | Storm Eel | Water | Glacier Cave | 7 | 105 / 22 / 3 | Glass cannon | Tempest Eel (level 10) | `stormEel.png`, `tempestEel.png` |
+| [ ] | Snow Hare | Ice | Frostbite Pass | 3 | 70 / 13 / 1 | Trickster | Blizzard Hare (level 6) | `snowHare.png`, `blizzardHare.png` |
+| [ ] | Frost Owl | Ice | Frostbite Pass | 4 | 80 / 13 / 3 | Status | Aurora Owl (level 7) | `frostOwl.png`, `auroraOwl.png` |
+| [ ] | Ice Golem | Ice | Glacier Cave | 8 | 140 / 17 / 9 | Tank | Glacier Golem (level 10) | `iceGolem.png`, `glacierGolem.png` |
+| [ ] | Glacier Bear | Ice | Glacier Cave | 8 | 130 / 24 / 5 | Bruiser | Polar Titan (level 10) | `glacierBear.png`, `polarTitan.png` |
 
-| Done | Monster | Type | Area | Level | Stats | Role | Moves to build around |
-|---|---|---|---|---|---|---|---|
-| [ ] | Pebble Mole (**first**) | Normal | Pebble Path | 1 | 85 / 8 / 2 | Tank | Tackle, Shake Off |
-| [ ] | Field Sparrow | Normal | Crossroads | 2 | 65 / 11 / 0 | Trickster | Quick Nip, Snarl |
-| [ ] | Thorn Boar (**first**) | Normal | Fang Forest | 5 | 105 / 18 / 3 | Bruiser | Savage Bite, Power Bite |
-| [ ] | Cinder Mouse (**first**) | Fire | Ember Ridge | 2 | 65 / 12 / 0 | Glass cannon | Ember Nip, Flame Snap |
-| [ ] | Ember Beetle | Fire | Ember Ridge | 3 | 85 / 10 / 5 | Tank | Smolder, Flame Snap |
-| [ ] | Magma Toad | Fire | Blaze Canyon | 6 | 130 / 16 / 6 | Tank | Smolder, Flame Bite |
-| [ ] | Blaze Hawk | Fire | Blaze Canyon | 7 | 95 / 25 / 2 | Glass cannon | Kindle, Inferno |
-| [ ] | Puddle Frog (**first**) | Water | Torrent Falls | 3 | 90 / 10 / 2 | Healer | Soothe, Water Snap |
-| [ ] | River Otter | Water | Torrent Falls | 4 | 80 / 15 / 2 | Trickster | Splash Nip, Soak |
-| [ ] | Shell Crab | Water | Torrent Falls | 5 | 95 / 13 / 8 | Tank | Water Snap, Riptide |
-| [ ] | Storm Eel | Water | Glacier Cave | 7 | 105 / 22 / 3 | Glass cannon | Static Howl, Tidal Crash |
-| [ ] | Snow Hare (**first**) | Ice | Frostbite Pass | 3 | 70 / 13 / 1 | Trickster | Quick Nip, Frost Nip |
-| [ ] | Frost Owl | Ice | Frostbite Pass | 4 | 80 / 13 / 3 | Status | Deep Chill, Frost Bite |
-| [ ] | Ice Golem | Ice | Glacier Cave | 8 | 140 / 17 / 9 | Tank | Ice Armor, Ice Fang |
-| [ ] | Glacier Bear (**first**) | Ice | Glacier Cave | 8 | 130 / 24 / 5 | Bruiser | Howl, Avalanche |
+### Adding another monster
 
-### What each monster needs
-
-- [ ] A 50x50 PNG in `game-ui/src/main/resources/com/d3games/gameui/characters/enemies/`,
-      with a white or transparent background. The game fails to start if the file is missing.
-- [ ] An entry in `EnemyType.java`: name, HP, ATK, DEF, level, image path, type.
-- [ ] A place in `WildArea.java`, which lists the species and levels for each room with tall grass.
-- [ ] A learnset in `Learnset.java`, under exactly the same name. Without one it only knows Tackle.
-      Start with 2 moves at level 1, then add 5-6 more by about level 9, including
-      at least one status move and one strong move.
-- [ ] A test battle, and a test catch, save and load.
-
-- [ ] An evolution, if it has one: an entry in `Evolution.java` (level, new name, stat gains), a second
-      PNG, and an evolved entry in `EnemyType.java`. It keeps its learnset. Aim for about half of the new
-      monsters to evolve, somewhere in levels 5-8. Ones that don't should start out stronger.
+- A 50x50 PNG in `game-ui/src/main/resources/com/d3games/gameui/characters/enemies/`,
+  with a white or transparent background. The game fails to start if the file is missing.
+- An entry in `EnemyType.java`: name, HP, ATK, DEF, level, image path, type.
+- A place in `WildArea.java`, which lists the species and levels for each room with tall grass.
+- A learnset in `Learnset.java`, under exactly the same name. Without one it only knows Tackle.
+  Start with 2 moves at level 1, then add 5-6 more by about level 9, including
+  at least one status move and one strong move.
+- A test battle, and a test catch, save and load.
+- An evolution, if it has one: an entry in `Evolution.java` (level, new name, stat gains), a second
+  PNG, and an evolved entry in `EnemyType.java`. It keeps its learnset. Pick a level above the ones it
+  is met at in the wild.
 
 ### Variety to aim for
 
@@ -61,7 +60,7 @@ Names, levels and stats are starting suggestions. Stats are HP / ATK / DEF at th
 - **Moves:** give each monster at least one move the others of its type don't have. Fire, Water and Ice
   have only 6 moves each, so plan on 1-2 new moves per type in `Moves.java`.
 
-### Evolution art
+### Evolved dog art
 
 The evolved dogs use placeholder sprites (recolored, with horns). Replace each PNG in
 `characters/enemies/`, keeping the file name:

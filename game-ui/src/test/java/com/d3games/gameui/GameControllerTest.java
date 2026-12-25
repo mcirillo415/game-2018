@@ -16,8 +16,12 @@ import org.junit.Test;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.Moves;
 import com.d3games.engine.battle.Party;
+import com.d3games.engine.item.ItemType;
+import com.d3games.engine.item.KeyRing;
+import com.d3games.engine.map.Boulder;
 import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.HazardTile;
@@ -26,6 +30,7 @@ import com.d3games.engine.map.MapCreator;
 import com.d3games.engine.map.Space;
 import com.d3games.engine.map.Teleporter;
 import com.d3games.engine.map.Unit;
+import com.d3games.engine.menu.ComboPreview;
 import com.d3games.engine.menu.MenuCreator;
 import com.d3games.engine.menu.ShopMenu;
 
@@ -82,9 +87,119 @@ public class GameControllerTest {
 	public void hazardShowsAMessageAndFlashes() {
 		standBefore(new HazardTile(2));
 		press(KeyEvent.VK_RIGHT);
+		release(KeyEvent.VK_RIGHT); // or a slow run would step on and clear the message
 		controller.tick(System.currentTimeMillis());
 		assertTrue(controller.getPartyHurtAtMillis() > 0);
 		assertTrue(controller.getMessage(), controller.getMessage().startsWith("Ouch!"));
+	}
+
+	private void release(int key) {
+		controller.keyReleased(new KeyEvent(new JLabel(), KeyEvent.KEY_RELEASED, 0, 0, key, ' '));
+	}
+
+	/** Takes one step right, then lets the slide finish. */
+	private MoveSpeed speedOfOneStep() {
+		press(KeyEvent.VK_RIGHT);
+		release(KeyEvent.VK_RIGHT);
+		MoveSpeed speed = controller.getSlideSpeed();
+		try {
+			Thread.sleep(MoveSpeed.WALK.getMillisPerTile() + 30);
+		} catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+		}
+		return speed;
+	}
+
+	@Test
+	public void shiftRunsAndTheBikeIsFastest() {
+		standBefore(new Space());
+		assertEquals(MoveSpeed.WALK, speedOfOneStep());
+		press(KeyEvent.VK_SHIFT);
+		assertEquals(MoveSpeed.RUN, speedOfOneStep());
+		release(KeyEvent.VK_SHIFT);
+		assertEquals(MoveSpeed.WALK, speedOfOneStep());
+
+		press(KeyEvent.VK_C);
+		release(KeyEvent.VK_C);
+		assertEquals("You don't have a bike yet.", controller.getMessage());
+		game.getKeyRing().add(KeyRing.BIKE);
+		press(KeyEvent.VK_C, KeyEvent.VK_C, KeyEvent.VK_C); // held down, the key repeats
+		assertTrue(controller.isRiding());
+		assertEquals(MoveSpeed.BIKE, speedOfOneStep());
+		game.getPlayer().getMap().setTheme("wood");
+		assertFalse(controller.isRiding());
+		game.getPlayer().getMap().setTheme("grass");
+		assertTrue(controller.isRiding());
+	}
+
+	@Test
+	public void bouldersArePushedAtWalkingSpeedEvenOnTheBike() {
+		standBefore(new Space());
+		new Boulder(game.getPlayer().getMap().get(1, 0));
+		game.getKeyRing().add(KeyRing.BIKE);
+		press(KeyEvent.VK_C);
+		assertEquals(MoveSpeed.WALK, speedOfOneStep());
+		assertEquals(1, game.getPlayer().getXPos());
+	}
+
+	@Test
+	public void losingFocusLetsGoOfTheRunKey() {
+		standBefore(new Space());
+		press(KeyEvent.VK_SHIFT);
+		controller.releaseAllKeys();
+		assertEquals(MoveSpeed.WALK, speedOfOneStep());
+	}
+
+	@Test
+	public void battleMenusOpenWhereTheyWereLeft() {
+		Combatant lead = new Combatant("Lead", 100000, 5, 0);
+		lead.setMoves(new ArrayList<>(Arrays.asList(Moves.BITE, Moves.TACKLE, Moves.HOWL)));
+		game.setParty(new Party(lead));
+		game.getInventory().setCount(ItemType.POKEBALL, 0); // a lucky catch would end the battle
+		game.triggerBattle();
+		controller.tick(System.currentTimeMillis());
+		press(KeyEvent.VK_SPACE);
+		assertEquals("Nothing to repeat yet", 0, picks().size());
+		press(KeyEvent.VK_SPACE, KeyEvent.VK_DOWN, KeyEvent.VK_SPACE);
+		assertEquals(Arrays.asList(Moves.BITE, Moves.TACKLE), picks());
+		press(KeyEvent.VK_LEFT);
+		assertEquals("Left takes back a pick", Arrays.asList(Moves.BITE), picks());
+		press(KeyEvent.VK_SPACE, KeyEvent.VK_SPACE, KeyEvent.VK_LEFT);
+		assertEquals("Also from the last step", 2, picks().size());
+		press(KeyEvent.VK_SPACE, KeyEvent.VK_SPACE); // the third pick again, then Go
+		assertEquals(GameMode.BATTLE, controller.getGameMode());
+		java.util.List<Move> used = Arrays.asList(Moves.BITE, Moves.TACKLE, Moves.TACKLE);
+		press(KeyEvent.VK_SPACE);
+		assertEquals("Attack opens on the last combo", used, picks());
+		press(KeyEvent.VK_DOWN, KeyEvent.VK_SPACE);
+		assertEquals("Start over", 0, picks().size());
+		press(KeyEvent.VK_LEFT);
+
+		press(KeyEvent.VK_DOWN, KeyEvent.VK_SPACE, KeyEvent.VK_DOWN, KeyEvent.VK_SPACE); // Bag, then Pokeball
+		assertEquals(1, controller.getActiveMenu().getSelectedIndex());
+		press(KeyEvent.VK_SPACE);
+		assertEquals("Bag opens on the last item", 1, controller.getActiveMenu().getSelectedIndex());
+		press(KeyEvent.VK_LEFT);
+
+		press(KeyEvent.VK_P);
+		assertEquals(GameMode.WORLD_MAP, controller.getGameMode());
+		game.triggerBattle();
+		controller.tick(System.currentTimeMillis());
+		assertEquals("A new battle starts on Attack", 0, controller.getActiveMenu().getSelectedIndex());
+		press(KeyEvent.VK_SPACE);
+		assertEquals("The last combo is kept between battles", used, picks());
+		lead.setMoves(new ArrayList<>(Arrays.asList(Moves.BITE, Moves.HOWL)));
+		press(KeyEvent.VK_LEFT, KeyEvent.VK_LEFT, KeyEvent.VK_LEFT, KeyEvent.VK_LEFT, KeyEvent.VK_SPACE);
+		assertEquals("A combo with a move it no longer has is forgotten", 0, picks().size());
+	}
+
+	/** Opens the combo menu, picks the first move three times and confirms. */
+	private void useComboOfFirstMove() {
+		press(KeyEvent.VK_SPACE, KeyEvent.VK_SPACE, KeyEvent.VK_SPACE, KeyEvent.VK_SPACE, KeyEvent.VK_SPACE);
+	}
+
+	private java.util.List<Move> picks() {
+		return ((ComboPreview) controller.getActiveMenu()).getPicks();
 	}
 
 	private static Combatant almost(String name, int level) {
@@ -99,7 +214,7 @@ public class GameControllerTest {
 		controller.tick(System.currentTimeMillis());
 		assertEquals(GameMode.BATTLE, controller.getGameMode());
 		controller.getBattle().getEnemy().setHealth(1);
-		press(KeyEvent.VK_SPACE, KeyEvent.VK_SPACE);
+		useComboOfFirstMove();
 	}
 
 	@Test

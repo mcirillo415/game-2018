@@ -12,6 +12,6 @@ public class AttackItem implements MenuItem {
 		if (battle == null || !battle.isActive())
 			return MenuResult.message("There is no active battle.");
 
-		return MenuResult.open(new AttackMenu(battle.getPlayer().getMoves()));
+		return MenuResult.open(ComboMenu.openFor(battle.getPlayer()));
 	}
 }

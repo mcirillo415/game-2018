@@ -11,15 +11,18 @@ import org.junit.Test;
 public class MenuTest {
 
 	@Test
-	public void cursorStopsAtBothEnds() {
+	public void cursorLoopsRoundAtBothEnds() {
 		Menu menu = new Menu("MAIN");
 		menu.add("One", MenuResult::none);
+		assertFalse("Nowhere to go with one item", menu.down());
 		menu.add("Two", MenuResult::none);
-		assertFalse(menu.up());
-		assertTrue(menu.down());
-		assertFalse(menu.down());
-		assertEquals(1, menu.getSelectedIndex());
+		menu.add("Three", MenuResult::none);
 		assertTrue(menu.up());
+		assertEquals(2, menu.getSelectedIndex());
+		assertTrue(menu.down());
+		assertEquals(0, menu.getSelectedIndex());
+		assertTrue(menu.down());
+		assertEquals(1, menu.getSelectedIndex());
 	}
 
 	@Test

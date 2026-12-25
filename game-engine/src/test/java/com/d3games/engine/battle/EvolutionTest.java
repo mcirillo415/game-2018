@@ -4,12 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.Test;
 
 import com.d3games.engine.GameManager;
-import com.d3games.engine.menu.AttackMoveItem;
+import com.d3games.engine.menu.ComboAttack;
 
 public class EvolutionTest {
 
@@ -78,7 +79,7 @@ public class EvolutionTest {
 			GameManager.getInstance().setParty(new Party(dog));
 			Battle battle = new Battle(GameManager.getInstance().getParty(), new Combatant("E", 1, 1, 0));
 			GameManager.getInstance().setBattle(battle);
-			String message = new AttackMoveItem(Moves.BITE).trigger().getMessage();
+			String message = new ComboAttack(Collections.nCopies(3, Moves.BITE)).trigger().getMessage();
 			assertTrue(message, message.contains("Learned Flame Bite!"));
 			assertTrue(battle.getGrowths().get(0).isEvolved());
 			assertEquals("Angry Dog", battle.getGrowths().get(0).getNameBefore());

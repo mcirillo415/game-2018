@@ -2,6 +2,7 @@ package com.d3games.engine.map;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.battle.Combatant;
+import com.d3games.engine.battle.Evolution;
 import com.d3games.engine.item.Inventory;
 import com.d3games.engine.item.ItemType;
 import com.d3games.engine.item.Reward;
@@ -52,8 +53,9 @@ public class QuestNPC extends DialogueNPC {
 		Inventory inventory = GameManager.getInstance().getInventory();
 		if (item != null)
 			return inventory.getCount(item) >= wantedAmount;
+		Evolution evolved = Evolution.of(wanted); // raising the creature doesn't spoil the quest
 		for (Combatant member : GameManager.getInstance().getParty().getMembers())
-			if (member.getName().equals(wanted))
+			if (member.getName().equals(wanted) || evolved != null && member.getName().equals(evolved.getIntoName()))
 				return true;
 		return false;
 	}

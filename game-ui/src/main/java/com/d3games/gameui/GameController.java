@@ -14,6 +14,7 @@ import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Evolution;
 import com.d3games.engine.battle.Growth;
 import com.d3games.engine.battle.SmartMoveSelector;
+import com.d3games.engine.item.KeyRing;
 import com.d3games.engine.map.Boulder;
 import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
@@ -22,7 +23,9 @@ import com.d3games.engine.map.MapCoordinate;
 import com.d3games.engine.map.Player;
 import com.d3games.engine.map.Teleporter;
 import com.d3games.engine.map.Unit;
-import com.d3games.engine.menu.AttackMenu;
+import com.d3games.engine.menu.ComboConfirmMenu;
+import com.d3games.engine.menu.ComboMenu;
+import com.d3games.engine.menu.ComboPreview;
 import com.d3games.engine.menu.HealMenu;
 import com.d3games.engine.menu.InventoryMenu;
 import com.d3games.engine.menu.PartyMenu;
@@ -60,9 +63,12 @@ public class GameController extends KeyAdapter {
 	private boolean evolutionRevealed;
 	private GameMode modeAfterEvolution;
 
-	/** How long one tile-to-tile slide takes; also the fastest the player can walk. */
-	static final int SLIDE_MILLIS = 170;
 	private Direction slideDirection;
+	/** The speed the current slide, or else the last one, was started at. */
+	private MoveSpeed slideSpeed = MoveSpeed.WALK;
+	private boolean runHeld;
+	private boolean bikeKeyDown;
+	private boolean bikeOut;
 	private long slideStartMillis;
 	/** How many tiles the slide covers: 1 for a step, 2 for hopping over a ledge. */
 	private int slideDistance = 1;
@@ -134,6 +140,15 @@ public class GameController extends KeyAdapter {
 	@Override
 	public void keyPressed(KeyEvent e) {
 		GameAction action = keyBindings.resolve(e.getKeyCode());
+		if (action == GameAction.RUN) {
+			runHeld = true; // only changes how the next step is taken, so messages stay up
+			return;
+		}
+		boolean bikeKeyRepeated = action == GameAction.BIKE && bikeKeyDown;
+		if (action == GameAction.BIKE)
+			bikeKeyDown = true;
+		if (bikeKeyRepeated)
+			return;
 		long now = System.currentTimeMillis();
 		if (gameMode == GameMode.EVOLUTION || !followUps.isEmpty()) {
 			if (action == GameAction.CONFIRM)
@@ -170,6 +185,8 @@ public class GameController extends KeyAdapter {
 					setActiveMenu(GameManager.getInstance().getMainMenu());
 					gameMode = GameMode.MENU;
 				}
+				else if (action == GameAction.BIKE)
+					toggleBike();
 				else if (action == GameAction.BATTLE)
 					startBattle(true, null);
 
@@ -199,7 +216,11 @@ public class GameController extends KeyAdapter {
 				else if (action == GameAction.CONFIRM)
 					handleMenuResult(activeMenu.triggerSelected());
 				else if (action == GameAction.MOVE_LEFT) {
-					if (inBattleSubmenu())
+					if (activeMenu instanceof ComboConfirmMenu)
+						setActiveMenu(activeMenu.back());
+					else if (activeMenu instanceof ComboMenu && ((ComboMenu) activeMenu).undo())
+						SoundPlayer.play(SoundEffect.MENU_MOVE);
+					else if (inBattleSubmenu())
 						backToBattleMenu();
 					else {
 						Menu previous = activeMenu.back();
@@ -261,7 +282,7 @@ public class GameController extends KeyAdapter {
 				gameMode = GameMode.MENU;
 				returnToBattle = true;
 			}
-		} else if (newMenu instanceof AttackMenu) {
+		} else if (newMenu instanceof ComboPreview) {
 			returnToBattle = true;
 		} else if (newMenu instanceof PartyMenu) {
 			if (gameMode == GameMode.BATTLE) {
@@ -274,7 +295,7 @@ public class GameController extends KeyAdapter {
 	private void showMenuMessage(String menuMessage) {
 		message = menuMessage;
 		boolean menuTiedToBattleAction = activeMenu instanceof InventoryMenu || activeMenu instanceof HealMenu
-				|| activeMenu instanceof ReviveMenu || activeMenu instanceof AttackMenu
+				|| activeMenu instanceof ReviveMenu || activeMenu instanceof ComboConfirmMenu
 				|| activeMenu instanceof PartyMenu;
 		if (menuTiedToBattleAction && inBattleSubmenu())
 			backToBattleMenu();
@@ -283,9 +304,21 @@ public class GameController extends KeyAdapter {
 
 	@Override
 	public void keyReleased(KeyEvent e) {
-		Direction released = toDirection(keyBindings.resolve(e.getKeyCode()));
+		GameAction action = keyBindings.resolve(e.getKeyCode());
+		if (action == GameAction.RUN)
+			runHeld = false;
+		else if (action == GameAction.BIKE)
+			bikeKeyDown = false;
+		Direction released = toDirection(action);
 		if (released != null && released == heldDirection)
 			heldDirection = null;
+	}
+
+	/** Forgets every held key, for when the window loses focus and their releases won't be seen. */
+	public void releaseAllKeys() {
+		heldDirection = null;
+		runHeld = false;
+		bikeKeyDown = false;
 	}
 
 	/**
@@ -319,7 +352,42 @@ public class GameController extends KeyAdapter {
 	}
 
 	public boolean isSliding(long now) {
-		return slideDirection != null && now - slideStartMillis < SLIDE_MILLIS * slideDistance;
+		return slideDirection != null && now - slideStartMillis < getSlideMillis();
+	}
+
+	private int getSlideMillis() {
+		return slideSpeed.getMillisPerTile() * slideDistance;
+	}
+
+	public MoveSpeed getSlideSpeed() {
+		return slideSpeed;
+	}
+
+	public boolean hasBike() {
+		return GameManager.getInstance().getKeyRing().has(KeyRing.BIKE);
+	}
+
+	/** The bike is put away inside buildings, and got out again on leaving. */
+	public boolean isRiding() {
+		return bikeOut && hasBike() && !player.getMap().isIndoors();
+	}
+
+	private void toggleBike() {
+		if (!hasBike())
+			message = "You don't have a bike yet.";
+		else if (player.getMap().isIndoors())
+			message = "You can't ride a bike in here!";
+		else
+			bikeOut = !bikeOut;
+	}
+
+	/** Boulders are too heavy to do more than walk behind. */
+	private MoveSpeed chooseSpeed(boolean pushing) {
+		if (pushing)
+			return MoveSpeed.WALK;
+		if (isRiding())
+			return MoveSpeed.BIKE;
+		return runHeld ? MoveSpeed.RUN : MoveSpeed.WALK;
 	}
 
 	public Direction getSlideDirection() {
@@ -330,7 +398,7 @@ public class GameController extends KeyAdapter {
 	public double getSlideRemaining(long now) {
 		if (!isSliding(now))
 			return 0;
-		return 1 - (now - slideStartMillis) / (double) (SLIDE_MILLIS * slideDistance);
+		return 1 - (now - slideStartMillis) / (double) getSlideMillis();
 	}
 
 	public int getSlideDistance() {
@@ -389,6 +457,7 @@ public class GameController extends KeyAdapter {
 		if (player.getMap().get(player.getXPos(), player.getYPos()) instanceof HazardTile)
 			partyHurtAtMillis = now;
 		pushingBoulder = boulderAhead;
+		slideSpeed = chooseSpeed(boulderAhead);
 		if (player.getMap() == mapBefore && !teleported) {
 			slideDirection = direction;
 			slideStartMillis = now;
@@ -440,6 +509,7 @@ public class GameController extends KeyAdapter {
 		if (trainerType != null)
 			battle.setEnemyMoveSelector(new SmartMoveSelector());
 		GameManager.getInstance().setBattle(battle);
+		GameManager.getInstance().getBattleMenu().select(0); // or it would open on Run after running away
 		setActiveMenu(GameManager.getInstance().getBattleMenu());
 		gameMode = GameMode.BATTLE;
 	}

@@ -71,6 +71,12 @@ public class Move {
 		return damageMultiplier == 0;
 	}
 
+	public MoveKind getKind() {
+		if (this == Moves.GUARD)
+			return MoveKind.GUARD;
+		return isStatusMove() ? MoveKind.STATUS : MoveKind.STRIKE;
+	}
+
 	public MoveTier getTier() {
 		if (isStatusMove())
 			return MoveTier.STATUS;
