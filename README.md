@@ -93,7 +93,14 @@ its `Game` and `Match` interfaces; `ComboBattleGame` is the example to follow.
 
 Outlast an endless horde that keeps growing. You move; your weapon fires at the nearest enemy by itself.
 Beaten enemies drop gems. Collect enough to reach a new level, and pick one of three upgrades.
-There is one weapon and one kind of enemy so far, and the art is a placeholder.
+There is one weapon so far, and the art is a placeholder.
+
+| Enemy | Appears after | What it does |
+|---|---|---|
+| Grunt | Start | Walks at you |
+| Runner | 0:40 | Weak, but nearly as fast as you |
+| Brute | 1:10 | Slow, tough and hits hard. Drops a gem worth 8 |
+| Charger | 1:40 | Stops and turns red, then dashes at where you were. Step aside |
 
 ```
 mvn -pl survivors -am package

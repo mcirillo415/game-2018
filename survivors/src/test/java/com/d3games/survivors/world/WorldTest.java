@@ -6,8 +6,10 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -17,6 +19,10 @@ public class WorldTest {
 	private final List<WorldEvent> events = new ArrayList<>();
 	private final World world = new World(new Random(1), events::add);
 	private final Hero hero = world.getHero();
+
+	private static Enemy grunt(double x, double y, double speed) {
+		return new Enemy(EnemyKind.GRUNT, x, y, speed, World.FIRST_HEALTH);
+	}
 
 	private void run(double seconds, double directionX, double directionY) {
 		for (int i = 0; i < Math.round(seconds / STEP); i++)
@@ -38,7 +44,7 @@ public class WorldTest {
 
 	@Test
 	public void beatenEnemiesDropGemsThatFlyToAHeroNearby() {
-		world.add(new Enemy(150, 0, 0));
+		world.add(grunt(150, 0, 0));
 		run(1.5, 0, 0);
 		assertEquals(1, world.getGems().size());
 		assertEquals(0, world.getExperience());
@@ -95,8 +101,8 @@ public class WorldTest {
 	@Test
 	public void piercingBoltsHitEachEnemyOnce() {
 		Bolt bolt = new Bolt(hero, 0, 10, 1);
-		Enemy first = new Enemy(5, 0, 0);
-		Enemy second = new Enemy(8, 0, 0);
+		Enemy first = grunt(5, 0, 0);
+		Enemy second = grunt(8, 0, 0);
 		assertTrue(bolt.tryHit(first));
 		assertFalse(bolt.tryHit(first));
 		assertFalse(bolt.isSpent());
@@ -110,7 +116,7 @@ public class WorldTest {
 		Upgrade.EXTRA_BOLT.apply(hero, weapon);
 		Upgrade.EXTRA_BOLT.apply(hero, weapon);
 		List<Bolt> fired = new ArrayList<>();
-		weapon.fire(hero, new Enemy(0, 100, 0), fired);
+		weapon.fire(hero, grunt(0, 100, 0), fired);
 		assertEquals(3, fired.size());
 		fired.get(1).fly(0.1);
 		assertEquals(0, fired.get(1).getX(), 1e-9);
@@ -136,7 +142,7 @@ public class WorldTest {
 
 	@Test
 	public void enemiesChaseTheHero() {
-		Enemy enemy = new Enemy(400, 300, 60);
+		Enemy enemy = grunt(400, 300, 60);
 		world.add(enemy);
 		run(1, 0, 0);
 		assertEquals(440, enemy.distanceTo(hero), 0.01);
@@ -144,8 +150,8 @@ public class WorldTest {
 
 	@Test
 	public void theWeaponShootsTheNearestEnemyByItself() {
-		Enemy near = new Enemy(200, 0, 0);
-		Enemy far = new Enemy(-250, 0, 0);
+		Enemy near = grunt(200, 0, 0);
+		Enemy far = grunt(-250, 0, 0);
 		world.add(far);
 		world.add(near);
 		run(0.5, 0, 0);
@@ -159,7 +165,7 @@ public class WorldTest {
 
 	@Test
 	public void theWeaponHoldsFireWithNothingInRange() {
-		world.add(new Enemy(500, 0, 0));
+		world.add(grunt(500, 0, 0));
 		run(0.5, 0, 0);
 		assertTrue(world.getBolts().isEmpty());
 	}
@@ -167,9 +173,9 @@ public class WorldTest {
 	@Test
 	public void aCrowdHurtsNoFasterThanOneEnemy() {
 		for (int i = 0; i < 20; i++)
-			world.add(new Enemy(15 + i * 0.1, 0, 0));
+			world.add(grunt(15 + i * 0.1, 0, 0));
 		run(Hero.SAFE_SECONDS / 2, 0, 0);
-		assertEquals(Hero.MAX_HEALTH - Enemy.TOUCH_DAMAGE, hero.getHealth());
+		assertEquals(Hero.MAX_HEALTH - EnemyKind.GRUNT.getTouchDamage(), hero.getHealth());
 	}
 
 	@Test
@@ -189,21 +195,75 @@ public class WorldTest {
 
 	@Test
 	public void enemiesOnTheSameSpotSpreadOut() {
-		Enemy first = new Enemy(450, 0, 0);
-		Enemy second = new Enemy(450, 0, 0);
+		Enemy first = grunt(450, 0, 0);
+		Enemy second = grunt(450, 0, 0);
 		world.add(first);
 		world.add(second);
 		run(1, 0, 0);
-		assertTrue(first.distanceTo(second) > Enemy.RADIUS * 1.8);
+		assertTrue(first.distanceTo(second) > EnemyKind.GRUNT.getRadius() * 1.8);
 	}
 
 	@Test
 	public void enemiesLeftBehindComeBackFromJustOutOfSight() {
-		Enemy lost = new Enemy(World.LOST_DISTANCE + 50, 0, 0);
+		Enemy lost = grunt(World.LOST_DISTANCE + 50, 0, 0);
 		world.add(lost);
 		world.update(STEP, 0, 0);
 		assertEquals(World.SPAWN_DISTANCE, lost.distanceTo(hero), 0.01);
 		assertEquals("must not be drawn sliding there", lost.getX(), lost.getDrawX(0), 0);
+	}
+
+	@Test
+	public void newKindsAppearAsTimeGoesOn() {
+		Set<EnemyKind> seen = EnumSet.noneOf(EnemyKind.class);
+		while (world.getSecondsSurvived() < 200) {
+			hero.heal();
+			step(1, 0);
+			for (Enemy enemy : world.getEnemies())
+				if (seen.add(enemy.getKind()))
+					assertTrue(world.getSecondsSurvived() >= enemy.getKind().getFirstSecond());
+		}
+		assertEquals(EnumSet.allOf(EnemyKind.class), seen);
+	}
+
+	@Test
+	public void beatingABruteIsWorthMore() {
+		world.add(new Enemy(EnemyKind.BRUTE, 100, 0, 0, 10));
+		run(0.5, 0, 0);
+		assertEquals(1, world.getGems().size());
+		assertEquals(EnemyKind.BRUTE.getGemValue(), world.getGems().get(0).getValue());
+	}
+
+	@Test
+	public void theWorstOfSeveralEnemiesTouchingCounts() {
+		world.add(grunt(15, 0, 0));
+		world.add(new Enemy(EnemyKind.BRUTE, -20, 0, 0, 1000));
+		world.update(STEP, 0, 0);
+		assertEquals(Hero.MAX_HEALTH - EnemyKind.BRUTE.getTouchDamage(), hero.getHealth());
+	}
+
+	@Test
+	public void boltsHitABruteAtItsEdge() {
+		Enemy brute = new Enemy(EnemyKind.BRUTE, 200, 23, 0, 1000);
+		Bolt passing = new Bolt(hero, 0, 10, 0);
+		passing.placeAt(200, 0);
+		assertTrue(passing.tryHit(brute));
+	}
+
+	@Test
+	public void aChargerStopsThenDashesWhereTheHeroWas() {
+		Charger charger = new Charger(Charger.CHARGE_DISTANCE - 1, 0, 50, 1000);
+		charger.update(hero, STEP);
+		assertTrue(charger.isWindingUp());
+		double x = charger.getX();
+		charger.update(hero, Charger.WIND_UP_SECONDS / 2);
+		assertEquals(x, charger.getX(), 0);
+		charger.update(hero, Charger.WIND_UP_SECONDS / 2);
+		assertFalse(charger.isWindingUp());
+		hero.placeAt(0, 100);
+		for (int i = 0; i < 30; i++)
+			charger.update(hero, STEP);
+		assertEquals(x - Charger.DASH_SPEED / 2, charger.getX(), 0.01);
+		assertEquals("a dash doesn't turn", 0, charger.getY(), 0);
 	}
 
 	@Test

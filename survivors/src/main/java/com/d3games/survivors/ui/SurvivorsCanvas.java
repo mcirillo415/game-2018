@@ -201,12 +201,12 @@ public class SurvivorsCanvas extends GameCanvas {
 			paint(g, Art.GEM, gem, progress);
 		List<Enemy> inView = new ArrayList<>();
 		for (Enemy enemy : world.getEnemies())
-			if (Math.abs(enemy.getX() - hero.getX()) < WIDTH / 2 + Art.SPRITE_SIZE
-					&& Math.abs(enemy.getY() - hero.getY()) < HEIGHT / 2 + Art.SPRITE_SIZE)
+			if (Math.abs(enemy.getX() - hero.getX()) < WIDTH / 2 + Art.BIGGEST_SPRITE
+					&& Math.abs(enemy.getY() - hero.getY()) < HEIGHT / 2 + Art.BIGGEST_SPRITE)
 				inView.add(enemy);
 		inView.sort(Comparator.comparingDouble(Body::getY));
 		for (Enemy enemy : inView)
-			paint(g, enemy.isFlashing() ? Art.ENEMY_HIT : Art.ENEMY, enemy, progress);
+			paint(g, Art.of(enemy), enemy, progress);
 		paintHero(g, hero, progress);
 		for (Bolt bolt : world.getBolts())
 			paint(g, Art.BOLT, bolt, progress);

@@ -1,0 +1,103 @@
+package com.d3games.survivors.world;
+
+/** The kinds of enemy, when they start to appear and how they differ. */
+public enum EnemyKind {
+	GRUNT(new Stats().radius(12).health(1).speed(50, 85).damage(8).gems(1).from(0).weight(10)),
+	/** Weak, but nearly as fast as the hero. */
+	RUNNER(new Stats().radius(9).health(0.4).speed(100, 118).damage(5).gems(1).from(40).weight(4)),
+	/** Slow, and takes a lot of shooting. Worth going after for its gem. */
+	BRUTE(new Stats().radius(20).health(5).speed(32, 42).damage(16).gems(8).from(70).weight(1)),
+	/** Stops when it gets near, then dashes; see {@link Charger}. */
+	CHARGER(new Stats().radius(12).health(1.5).speed(50, 65).damage(12).gems(3).from(100).weight(2));
+
+	static final double BIGGEST_RADIUS = BRUTE.stats.radius;
+
+	private final Stats stats;
+
+	EnemyKind(Stats stats) {
+		this.stats = stats;
+	}
+
+	double getRadius() {
+		return stats.radius;
+	}
+
+	/** Health compared to a grunt appearing at the same time. */
+	double getHealthFactor() {
+		return stats.healthFactor;
+	}
+
+	double getMinSpeed() {
+		return stats.minSpeed;
+	}
+
+	double getMaxSpeed() {
+		return stats.maxSpeed;
+	}
+
+	int getTouchDamage() {
+		return stats.touchDamage;
+	}
+
+	int getGemValue() {
+		return stats.gemValue;
+	}
+
+	/** How many seconds into a run this kind starts to appear. */
+	double getFirstSecond() {
+		return stats.firstSecond;
+	}
+
+	/** How often this kind appears, compared to the others. */
+	int getWeight() {
+		return stats.weight;
+	}
+
+	/** Names the numbers above, which would be hard to tell apart in a plain list. */
+	private static class Stats {
+		private double radius;
+		private double healthFactor;
+		private double minSpeed;
+		private double maxSpeed;
+		private int touchDamage;
+		private int gemValue;
+		private double firstSecond;
+		private int weight;
+
+		Stats radius(double value) {
+			radius = value;
+			return this;
+		}
+
+		Stats health(double factor) {
+			healthFactor = factor;
+			return this;
+		}
+
+		Stats speed(double min, double max) {
+			minSpeed = min;
+			maxSpeed = max;
+			return this;
+		}
+
+		Stats damage(int value) {
+			touchDamage = value;
+			return this;
+		}
+
+		Stats gems(int value) {
+			gemValue = value;
+			return this;
+		}
+
+		Stats from(double second) {
+			firstSecond = second;
+			return this;
+		}
+
+		Stats weight(int value) {
+			weight = value;
+			return this;
+		}
+	}
+}

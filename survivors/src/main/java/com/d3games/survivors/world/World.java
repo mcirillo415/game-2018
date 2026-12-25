@@ -23,13 +23,12 @@ public class World {
 	private static final double FIRST_SPAWNS_PER_SECOND = 1;
 	/** How many more enemies appear each second, for every second survived. */
 	private static final double SPAWN_GROWTH = 0.035;
-	private static final double MIN_ENEMY_SPEED = 50;
-	private static final double MAX_ENEMY_SPEED = 85;
 
 	/**
 	 * New enemies get tougher as time goes on, slowly at first and then faster, so that even a hero
 	 * with every upgrade is overrun in the end.
 	 */
+	static final int FIRST_HEALTH = 20;
 	private static final double HEALTH_GROWTH = 0.1;
 	private static final double HEALTH_GROWTH_SQUARED = 0.0012;
 
@@ -47,7 +46,7 @@ public class World {
 	private final List<Gem> gems = new ArrayList<>();
 	private final Weapon weapon = new Weapon();
 	private final Map<Upgrade, Integer> picks = new EnumMap<>(Upgrade.class);
-	private final SpatialGrid<Enemy> grid = new SpatialGrid<>(4 * Enemy.RADIUS);
+	private final SpatialGrid<Enemy> grid = new SpatialGrid<>(48);
 
 	private double secondsSurvived;
 	private double spawnsDue;
@@ -83,25 +82,43 @@ public class World {
 		spawnsDue += (FIRST_SPAWNS_PER_SECOND + SPAWN_GROWTH * secondsSurvived) * seconds;
 		for (; spawnsDue >= 1; spawnsDue--)
 			if (enemies.size() < MAX_ENEMIES)
-				spawnEnemy();
+				spawnEnemy(secondsSurvived);
 	}
 
-	/** Adds enemies until there are this many. */
+	/** Adds enemies of every kind until there are this many, to try the game with a full horde. */
 	public void fillTo(int count) {
 		while (enemies.size() < count)
-			spawnEnemy();
+			spawnEnemy(Double.MAX_VALUE);
 	}
 
-	private void spawnEnemy() {
-		double speed = MIN_ENEMY_SPEED + random.nextDouble() * (MAX_ENEMY_SPEED - MIN_ENEMY_SPEED);
-		Enemy enemy = new Enemy(0, 0, speed, newEnemyHealth());
+	/** Adds one enemy, of any kind that has started to appear by the given second. */
+	private void spawnEnemy(double second) {
+		EnemyKind kind = pickKind(second);
+		double speed = kind.getMinSpeed() + random.nextDouble() * (kind.getMaxSpeed() - kind.getMinSpeed());
+		Enemy enemy = Enemy.create(kind, speed, (int) Math.round(gruntHealth() * kind.getHealthFactor()));
 		placeOutOfSight(enemy);
 		enemies.add(enemy);
 	}
 
-	private int newEnemyHealth() {
-		return Enemy.HEALTH + (int) (HEALTH_GROWTH * secondsSurvived
-				+ HEALTH_GROWTH_SQUARED * secondsSurvived * secondsSurvived);
+	private EnemyKind pickKind(double second) {
+		int total = 0;
+		for (EnemyKind kind : EnemyKind.values())
+			if (kind.getFirstSecond() <= second)
+				total += kind.getWeight();
+		int pick = random.nextInt(total);
+		for (EnemyKind kind : EnemyKind.values()) {
+			if (kind.getFirstSecond() > second)
+				continue;
+			pick -= kind.getWeight();
+			if (pick < 0)
+				return kind;
+		}
+		throw new AssertionError("The weights add up to more than their total");
+	}
+
+	private double gruntHealth() {
+		return FIRST_HEALTH + HEALTH_GROWTH * secondsSurvived
+				+ HEALTH_GROWTH_SQUARED * secondsSurvived * secondsSurvived;
 	}
 
 	private void placeOutOfSight(Enemy enemy) {
@@ -112,17 +129,21 @@ public class World {
 	private void moveEnemies(double seconds) {
 		for (Enemy enemy : enemies) {
 			enemy.rememberPosition();
-			enemy.chase(hero, seconds);
+			enemy.update(hero, seconds);
 			if (enemy.distanceTo(hero) > LOST_DISTANCE)
 				placeOutOfSight(enemy);
 		}
 		grid.rebuild(enemies);
 		for (Enemy enemy : enemies)
-			grid.forEachNear(enemy.getX(), enemy.getY(), 2 * Enemy.RADIUS, other -> pushAway(enemy, other));
+			grid.forEachNear(enemy.getX(), enemy.getY(), enemy.getRadius() + EnemyKind.BIGGEST_RADIUS,
+					other -> pushAway(enemy, other));
 		grid.rebuild(enemies);
 	}
 
-	/** Moves an enemy a little out of another it overlaps, so the horde spreads out around the hero. */
+	/**
+	 * Moves an enemy a little out of another it overlaps, so the horde spreads out around the hero.
+	 * Bigger ones give way less.
+	 */
 	private void pushAway(Enemy enemy, Enemy other) {
 		if (enemy == other || !enemy.touches(other))
 			return;
@@ -132,7 +153,8 @@ public class World {
 			enemy.moveBy(Math.cos(angle), Math.sin(angle));
 			return;
 		}
-		double push = (2 * Enemy.RADIUS - distance) * 0.25 / distance;
+		double share = other.getRadius() / (enemy.getRadius() + other.getRadius());
+		double push = (enemy.getRadius() + other.getRadius() - distance) * 0.5 * share / distance;
 		enemy.moveBy((enemy.getX() - other.getX()) * push, (enemy.getY() - other.getY()) * push);
 	}
 
@@ -159,7 +181,8 @@ public class World {
 		for (Bolt bolt : bolts) {
 			bolt.rememberPosition();
 			bolt.fly(seconds);
-			grid.forEachNear(bolt.getX(), bolt.getY(), bolt.getRadius() + Enemy.RADIUS, enemy -> hit(bolt, enemy));
+			grid.forEachNear(bolt.getX(), bolt.getY(), bolt.getRadius() + EnemyKind.BIGGEST_RADIUS,
+					enemy -> hit(bolt, enemy));
 		}
 		bolts.removeIf(Bolt::isSpent);
 		enemies.removeIf(enemy -> !enemy.isAlive());
@@ -173,21 +196,22 @@ public class World {
 		}
 	}
 
+	/** Of everything touching the hero, the one that hurts most counts. */
 	private void touchHero() {
-		for (Enemy enemy : enemies) {
-			if (enemy.touches(hero)) {
-				if (hero.hurt(Enemy.TOUCH_DAMAGE))
-					listener.accept(hero.isAlive() ? WorldEvent.HERO_HURT : WorldEvent.HERO_DIED);
-				return;
-			}
-		}
+		int worst = 0;
+		for (Enemy enemy : enemies)
+			if (enemy.touches(hero))
+				worst = Math.max(worst, enemy.getKind().getTouchDamage());
+		if (worst > 0 && hero.hurt(worst))
+			listener.accept(hero.isAlive() ? WorldEvent.HERO_HURT : WorldEvent.HERO_DIED);
 	}
 
 	private void dropGem(Enemy enemy) {
+		int value = enemy.getKind().getGemValue();
 		if (gems.size() < MAX_GEMS)
-			gems.add(new Gem(enemy.getX(), enemy.getY(), 1));
+			gems.add(new Gem(enemy.getX(), enemy.getY(), value));
 		else
-			gems.get(random.nextInt(gems.size())).addValue(1);
+			gems.get(random.nextInt(gems.size())).addValue(value);
 	}
 
 	private void collectGems(double seconds) {

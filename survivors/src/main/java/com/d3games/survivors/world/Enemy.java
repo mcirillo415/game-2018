@@ -2,39 +2,47 @@ package com.d3games.survivors.world;
 
 /** One of the horde. It walks straight at the hero and hurts them by touch. */
 public class Enemy extends Body {
-	static final double RADIUS = 12;
-	static final int HEALTH = 20;
-	static final int TOUCH_DAMAGE = 8;
 	private static final double FLASH_SECONDS = 0.1;
 
+	private final EnemyKind kind;
 	private final double speed;
 	private int health;
 	private double flashSeconds;
 
-	Enemy(double x, double y, double speed) {
-		this(x, y, speed, HEALTH);
-	}
-
-	Enemy(double x, double y, double speed, int health) {
-		super(x, y, RADIUS);
+	Enemy(EnemyKind kind, double x, double y, double speed, int health) {
+		super(x, y, kind.getRadius());
+		this.kind = kind;
 		this.speed = speed;
 		this.health = health;
 	}
 
-	void chase(Body target, double seconds) {
+	static Enemy create(EnemyKind kind, double speed, int health) {
+		return kind == EnemyKind.CHARGER ? new Charger(0, 0, speed, health) : new Enemy(kind, 0, 0, speed, health);
+	}
+
+	final void update(Body hero, double seconds) {
 		flashSeconds = Math.max(0, flashSeconds - seconds);
-		double distance = distanceTo(target);
+		move(hero, seconds);
+	}
+
+	/** Override for an enemy that does more than walk at the hero. */
+	void move(Body hero, double seconds) {
+		double distance = distanceTo(hero);
 		// Stops just inside touching distance instead of standing on top of the hero.
-		double gap = distance - (getRadius() + target.getRadius()) * 0.9;
+		double gap = distance - (getRadius() + hero.getRadius()) * 0.9;
 		if (gap <= 0)
 			return;
 		double step = Math.min(gap, speed * seconds) / distance;
-		moveBy((target.getX() - getX()) * step, (target.getY() - getY()) * step);
+		moveBy((hero.getX() - getX()) * step, (hero.getY() - getY()) * step);
 	}
 
 	void hit(int damage) {
 		health -= damage;
 		flashSeconds = FLASH_SECONDS;
+	}
+
+	public EnemyKind getKind() {
+		return kind;
 	}
 
 	public boolean isAlive() {
@@ -44,5 +52,10 @@ public class Enemy extends Body {
 	/** True for a moment after being hit. */
 	public boolean isFlashing() {
 		return flashSeconds > 0;
+	}
+
+	/** True while about to do something the player should get out of the way of. */
+	public boolean isWindingUp() {
+		return false;
 	}
 }

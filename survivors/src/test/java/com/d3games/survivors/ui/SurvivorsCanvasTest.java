@@ -159,7 +159,7 @@ public class SurvivorsCanvasTest {
 	@Test
 	public void enemiesAppearOutOfSight() {
 		double corner = Math.hypot(SurvivorsCanvas.WIDTH, SurvivorsCanvas.HEIGHT) / 2;
-		assertTrue(World.SPAWN_DISTANCE > corner + Art.SPRITE_SIZE / 2);
+		assertTrue(World.SPAWN_DISTANCE > corner + Art.BIGGEST_SPRITE / 2);
 	}
 
 	@Test

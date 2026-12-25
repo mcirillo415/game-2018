@@ -18,7 +18,8 @@ public class SpatialGridTest {
 		Random random = new Random(1);
 		List<Enemy> enemies = new ArrayList<>();
 		for (int i = 0; i < 800; i++)
-			enemies.add(new Enemy(random.nextDouble() * 4000 - 2000, random.nextDouble() * 4000 - 2000, 0));
+			enemies.add(new Enemy(EnemyKind.GRUNT, random.nextDouble() * 4000 - 2000,
+					random.nextDouble() * 4000 - 2000, 0, 20));
 		SpatialGrid<Enemy> grid = new SpatialGrid<>(48);
 		grid.rebuild(enemies);
 
