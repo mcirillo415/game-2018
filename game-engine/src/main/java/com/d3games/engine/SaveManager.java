@@ -91,6 +91,11 @@ public class SaveManager {
 				}
 			}
 
+			for (int mapId : gameManager.getVisitedMaps()) {
+				writer.write("visited=" + mapId);
+				writer.newLine();
+			}
+
 			for (String keyName : gameManager.getKeyRing().getAll()) {
 				writer.write("key=" + keyName);
 				writer.newLine();
@@ -109,6 +114,7 @@ public class SaveManager {
 		List<String> defeatedLines = new ArrayList<String>();
 		List<String> keyLines = new ArrayList<String>();
 		List<String> boulderLines = new ArrayList<String>();
+		List<Integer> visitedMaps = new ArrayList<Integer>();
 
 		try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
 			String line;
@@ -136,6 +142,8 @@ public class SaveManager {
 					defeatedLines.add(value);
 				} else if ("boulder".equals(key)) {
 					boulderLines.add(value);
+				} else if ("visited".equals(key)) {
+					visitedMaps.add(Integer.parseInt(value));
 				} else if ("key".equals(key)) {
 					keyLines.add(value);
 				}
@@ -204,6 +212,10 @@ public class SaveManager {
 		Unit savedPosition = gameManager.get(playerMapId).get(playerX, playerY);
 		if (canStandOn(savedPosition, gameManager.getPlayer()))
 			gameManager.getPlayer().setPos(savedPosition);
+
+		gameManager.getVisitedMaps().clear();
+		gameManager.getVisitedMaps().addAll(visitedMaps);
+		gameManager.recordVisited(gameManager.getPlayer().getMap().getId());
 
 		for (GameMap map : gameManager.getAll())
 			map.resetBoulders();

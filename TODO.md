@@ -71,6 +71,17 @@ The evolved dogs use placeholder sprites (recolored, with horns). Replace each P
 - [ ] `tideHound.png` (from Water Dog)
 - [ ] `thunderHound.png` (from Static Dog)
 
+### Coast ideas
+
+The coast uses the 20 existing monsters at levels 9 to 29.
+
+- [ ] New monsters for the coast: condors, sea lions, salmon, banana slugs, something big and hairy in the woods
+- [ ] New moves past level 10. Learnsets stop there, but the coast goes on to about level 30
+- [ ] Better items for later shops, such as a stronger Potion
+- [ ] Sprites for the trainers and city leaders, who look like the monster they battle with
+- [ ] A ferry at Sound Shore
+- [ ] Let the map editor place signs and bus or train stops. It keeps the ones in the room files, but can't create them.
+
 ### Later ideas
 
 - [ ] Remove the B key battle. It is only there for testing.

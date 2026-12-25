@@ -26,9 +26,12 @@ import com.d3games.engine.map.Direction;
 import com.d3games.engine.map.GameMap;
 import com.d3games.engine.map.HazardTile;
 import com.d3games.engine.map.Ledge;
+import com.d3games.engine.map.MapCoordinate;
 import com.d3games.engine.map.MapCreator;
 import com.d3games.engine.map.Space;
 import com.d3games.engine.map.Teleporter;
+import com.d3games.engine.map.TransitLine;
+import com.d3games.engine.map.TransitNPC;
 import com.d3games.engine.map.Unit;
 import com.d3games.engine.menu.ComboPreview;
 import com.d3games.engine.menu.MenuCreator;
@@ -64,6 +67,47 @@ public class GameControllerTest {
 		for (int x = 0; x < 6; x++)
 			room.add(x == 1 ? tile : new Space(), x, 0);
 		game.getPlayer().setPos(room.get(0, 0));
+	}
+
+	/** Beats the trainer of a room with one combo of the starter's first move. */
+	private void beatTrainerOf(int roomId) {
+		game.triggerBattle(false, new MapCoordinate(roomId, 0, 0));
+		controller.tick(System.currentTimeMillis());
+		controller.getBattle().getEnemy().setHealth(1);
+		for (int i = 0; i < 20 && controller.getBattle().isActive(); i++)
+			press(KeyEvent.VK_SPACE);
+		assertFalse(controller.getBattle().isActive());
+	}
+
+	@Test
+	public void theValleyChampionOpensTheCoastAndTheCoastChampionEndsTheGame() {
+		beatTrainerOf(10);
+		assertEquals(GameMode.WORLD_MAP, controller.getGameMode());
+		press(KeyEvent.VK_SPACE);
+		assertTrue(controller.getMessage(), controller.getMessage().contains("Route 5"));
+		assertFalse(controller.hasMoreToShow());
+		beatTrainerOf(40);
+		assertEquals(GameMode.GAME_COMPLETE, controller.getGameMode());
+	}
+
+	@Test
+	public void ridingTheBusClosesTheMenuAndSaysWhereYouAre() {
+		Unit driver = null;
+		for (Direction direction : Direction.values()) {
+			Unit beside = TransitNPC.stopsOf(TransitLine.BUS).get(0).getArrival().getAdjacent(direction);
+			if (beside.getCharacter() instanceof TransitNPC)
+				driver = beside;
+		}
+		assertEquals("town", driver.getMap().getRoomName());
+		int junction = TransitNPC.stopsOf(TransitLine.BUS).get(1).getMap().getId();
+		game.recordVisited(junction);
+		game.getPlayer().setPos(driver.getAdjacent(Direction.DOWN));
+		press(KeyEvent.VK_UP, KeyEvent.VK_SPACE); // face the driver and talk
+		assertEquals(GameMode.MENU, controller.getGameMode());
+		press(KeyEvent.VK_SPACE);
+		assertEquals(GameMode.WORLD_MAP, controller.getGameMode());
+		assertEquals(junction, game.getPlayer().getMap().getId());
+		assertTrue(controller.getMessage(), controller.getMessage().contains("Desert Junction"));
 	}
 
 	@Test

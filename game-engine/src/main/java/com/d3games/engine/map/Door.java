@@ -80,8 +80,10 @@ public class Door extends Unit {
 	}
 
 	private String lockedMessage() {
-		return lockType == LockType.KEY ? "This door is locked. You need the " + requiredKeyName + "."
-				: "This door is locked until you defeat the guard.";
+		if (lockType == LockType.KEY)
+			return "This door is locked. You need the " + requiredKeyName + ".";
+		return map == null || requiredNpc.mapId == map.getId() ? "This door is locked until you defeat the guard."
+				: "This gate opens once you win at the " + GameManager.getInstance().get(requiredNpc.mapId).getDisplayName() + ".";
 	}
 
 }

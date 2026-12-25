@@ -17,10 +17,19 @@ public class SoundPlayer {
 
 	private static final Map<Sound, byte[]> CACHE = new ConcurrentHashMap<Sound, byte[]>();
 
+	private static volatile boolean muted;
+
 	private SoundPlayer() {
 	}
 
+	/** Turns sound off, for tools that play the game without anyone listening. */
+	public static void setMuted(boolean muted) {
+		SoundPlayer.muted = muted;
+	}
+
 	public static void play(Sound sound) {
+		if (muted)
+			return;
 		try {
 			byte[] pcm = CACHE.computeIfAbsent(sound, SoundPlayer::synthesize);
 			Clip clip = AudioSystem.getClip();

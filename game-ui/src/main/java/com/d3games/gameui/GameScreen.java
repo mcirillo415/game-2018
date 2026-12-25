@@ -183,7 +183,7 @@ public class GameScreen extends JPanel {
 						"Your party will be healed.");
 			} else if (gameMode == GameMode.GAME_COMPLETE) {
 				paintEndScreen(g2d, player, now, "GAME COMPLETE!", new Color(110, 230, 120),
-						"You defeated the Champion!");
+						"You are the Coast Champion!");
 			}
 		}
 		paintTransition(g2d, now);
@@ -199,6 +199,8 @@ public class GameScreen extends JPanel {
 				startTransition(now, Color.WHITE, 500);
 			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.BATTLE)
 				startTransition(now, Color.BLACK, 400);
+			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.MENU && mapId != previousMapId)
+				startTransition(now, Color.BLACK, 1400); // a bus or train ride
 			else if (mode == GameMode.WORLD_MAP && previousMode == GameMode.WORLD_MAP && mapId != previousMapId)
 				startTransition(now, Color.BLACK, 350);
 			if (controller.getTeleportedAtMillis() != previousTeleportMillis)

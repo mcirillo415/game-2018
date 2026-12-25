@@ -115,6 +115,7 @@ public class MapEditorPanel extends JPanel {
 		GroundType previous = cell.getGroundType();
 		String previousStyle = cell.getStyle();
 		String previousHiddenItem = cell.getHiddenItem();
+		String previousSignText = cell.getSignText();
 		cell.setGroundType(type);
 		boolean confirmed = true;
 		if (type == GroundType.DOOR)
@@ -131,6 +132,7 @@ public class MapEditorPanel extends JPanel {
 			cell.setGroundType(previous);
 			cell.setStyle(previousStyle);
 			cell.setHiddenItem(previousHiddenItem);
+			cell.setSignText(previousSignText);
 		}
 	}
 

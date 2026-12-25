@@ -134,8 +134,11 @@ public class RoomFileReader {
 			cell.setCharacterType(EditorCell.CharacterType.HEALER);
 		} else if (type == 'f') {
 			cell.setHiddenItem(values[valueOffset] + "," + values[valueOffset + 1]);
-		} else if (type == 'v' || type == 'q') {
-			cell.setCharacterType(type == 'v' ? EditorCell.CharacterType.DIALOGUE : EditorCell.CharacterType.QUEST);
+		} else if (type == 'a') {
+			cell.setSignText(String.join(",", Arrays.copyOfRange(values, valueOffset, values.length)));
+		} else if (type == 'v' || type == 'q' || type == 'r') {
+			cell.setCharacterType(type == 'v' ? EditorCell.CharacterType.DIALOGUE
+					: type == 'q' ? EditorCell.CharacterType.QUEST : EditorCell.CharacterType.TRANSIT);
 			cell.setDialogueText(String.join(",", Arrays.copyOfRange(values, valueOffset, values.length)));
 		}
 	}

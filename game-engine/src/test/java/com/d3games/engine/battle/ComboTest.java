@@ -143,6 +143,34 @@ public class ComboTest {
 	}
 
 	@Test
+	public void eachHealInABattleIsWeakerThanTheLast() {
+		enemyUses(Moves.HOWL);
+		player.setHealth(1);
+		use(Moves.SOOTHE, Moves.SOOTHE, Moves.BITE);
+		int first = player.getHealth() - 1;
+		assertEquals(350, first);
+		// A different combo, so that only the healing has worn off and not the combo itself.
+		Combo next = game.getBattle().combine(Arrays.asList(Moves.SOOTHE, Moves.SOOTHE, Moves.TACKLE));
+		assertFalse(next.isTired());
+		assertTrue("The preview shows it", next.describe().toString().contains("heals 26%"));
+		player.setHealth(1);
+		use(Moves.SOOTHE, Moves.SOOTHE, Moves.TACKLE);
+		assertEquals(262, player.getHealth() - 1);
+		game.setBattle(new Battle(game.getParty(), enemy));
+		assertEquals("Only for that battle", 1, game.getBattle().getHealingStrength(player), 0);
+	}
+
+	@Test
+	public void enemyHealingWearsOffToo() {
+		enemyUses(Moves.SOOTHE);
+		enemy.setHealth(1);
+		game.getBattle().enemyAttack();
+		assertEquals(35001, enemy.getHealth());
+		game.getBattle().enemyAttack();
+		assertEquals(35001 + 26250, enemy.getHealth());
+	}
+
+	@Test
 	public void winningWithACounterCountsAsAWin() {
 		enemy.setHealth(1);
 		enemyUses(Moves.TACKLE);

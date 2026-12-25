@@ -1,5 +1,6 @@
 package com.d3games.engine.map;
 
+import com.d3games.engine.GameManager;
 import com.d3games.engine.InvalidMoveException;
 
 public class Player {
@@ -36,8 +37,10 @@ public class Player {
 		gaze = dir;
 		Unit target = pos.getAdjacent(dir).approach(dir);
 		if (target != null) {
-			if (target.getMap() != getMap())
+			if (target.getMap() != getMap()) {
 				target.getMap().resetBoulders();
+				GameManager.getInstance().recordVisited(target.getMap().getId());
+			}
 			setPos(target);
 		}
 	}

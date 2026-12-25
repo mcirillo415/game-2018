@@ -1,7 +1,8 @@
 # PokeClone Project
 
 A Pokemon-inspired adventure game written in Java. Explore a valley of forests, snow and lava, catch
-and raise creatures, and beat eight trainers to become the Champion.
+and raise creatures, and beat eight trainers to become the Valley Champion. Then follow Route 5 up a
+coast inspired by the American West, through six cities, to the Coast Champion at the top of the Spire.
 
 ## Features
 
@@ -9,7 +10,8 @@ and raise creatures, and beat eight trainers to become the Champion.
 - Turn-based battles with Normal, Fire, Water and Ice types
 - Combo battles: pick three moves and they merge into one attack, status or guard
 - Creatures that level up, learn moves and evolve
-- A shop, a storage box, hidden items and villagers with requests
+- Buses and trains between the places you have been to
+- Shops, a storage box, hidden items and villagers with requests
 - A map editor
 
 ## Running the game
@@ -23,6 +25,30 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 
 That jar holds the whole game, so it can be copied and shared on its own. Saving writes `save.txt` to
 the folder the game is started from. Add `--skip-title` to go straight into the game.
+
+## The world
+
+The valley comes first. Its Champion opens the Outpost's north gate, which leads to Route 5. Each city's
+gym leader opens the road north.
+
+| From south to north | Inspired by | Also there |
+|---|---|---|
+| Desert Junction | The desert inland of San Diego | |
+| **Port Solmar** | San Diego | Solmar Beach |
+| Coast Road | The coast highway | |
+| **Los Astros** | Los Angeles | Star Hills |
+| Grapevine Pass, Condor Gap | The Tejon Pass | |
+| Golden Farms | The Central Valley | |
+| **Fogbridge**, Golden Span | San Francisco | |
+| Redwood Forest, Shastelle, Border Pass | The redwoods, Mount Shasta, the Siskiyous | |
+| **Eugrove**, Willow Farms | Eugene and the Willamette Valley | |
+| **Roseport** | Portland | River Gorge |
+| Evergreen Road, Timberline | Washington's forests | Ashen Peak |
+| **Rainspire** | Seattle | Sound Shore, the Spire |
+
+The bus costs 3 Bones a stop and calls at the valley's town and at every
+city, mountain town and farm along Route 5. The train costs 20 Bones to any city.
+Both only go to places you have already been to.
 
 ## Controls
 
@@ -44,6 +70,20 @@ The keys can be changed in `game-ui/src/main/resources/com/d3games/gameui/keybin
 | `game-toolkit` | Reusable menus, input, sound and drawing |
 | `game-engine` | Game rules: maps, battles, creatures, saving |
 | `game-ui` | The game window, artwork and map editor (`MapEditorMain`) |
+| `balance-lab` | A development tool that finds overpowered strategies in any turn-based game |
 | `pokemon-clone` | The game's world, and the program that starts it |
+
+## Checking the balance
+
+`balance-lab` plays thousands of battles to find the strongest combos and warns about anything
+overpowered, too safe or never worth using. It uses the game's real battle rules, and is not part of
+the game itself. After building:
+
+```
+java -jar pokemon-clone/pokemon-clone-balance/target/pokemon-clone-balance-0.0.1-SNAPSHOT.jar
+```
+
+Add `--help` for its options, such as `--monster "Shell Crab"`. To use it with another game, implement
+its `Game` and `Match` interfaces; `ComboBattleGame` is the example to follow.
 
 Planned work is in [TODO.md](TODO.md).

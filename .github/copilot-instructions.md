@@ -9,6 +9,8 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 - `game-engine`: Core game logic (maps, entities, movement, battles) - no UI dependencies
 - `game-ui`: Swing-based rendering (`GameScreen`) and keyboard input handling (`GameController`)
 - `pokemon-clone-core`: Application entry point that wires game-engine + game-ui
+- `balance-lab`: Development tool, depends on nothing. `BalanceLab` searches for the best `Strategy` in a `Game` and reports `Finding`s. The game must never depend on it
+- `pokemon-clone-balance`: Runs balance-lab on this game (`ComboBattleGame` adapts battles, `BalanceMain` is the command line)
 
 **Data Flow:** Main.java → GameGUI (initializes MapCreator/MenuCreator, then adds a GameScreen) → GameManager singleton holds shared state
 
@@ -41,10 +43,11 @@ This is a Pokemon-inspired tile-based game engine built with Java/Maven and Swin
 - **Thread-unsafe** if ever multi-threaded
 
 ### Map File Format (world3/)
-`manifest.txt` lists the room files. Each line of a room file is comma-separated:
+`manifest.txt` lists the room files. A room's id must be its position in that list, counting from 0, and saves
+use the ids, so only ever add rooms at the end. Each line of a room file is comma-separated:
 
 ```
-m,<mapId>,<width>,<height>[,<theme>]  # Create map; theme sets the ground: grass, forest, snow, ash, sand, ice, stone, wood
+m,<mapId>,<width>,<height>[,<theme>]  # Create map; theme sets the ground: grass, forest, snow, ash, sand, beach, hills, city, ice, stone, wood (the last two are indoors)
 s,<mapId>,<x>,<y>                     # Add Space (walkable)
 o,<mapId>,<x>,<y>                     # Add Obstacle
 w,<mapId>,<x>,<y>[,<chance>]          # Add WildGrass; battle chance per step, 1.0 if omitted
@@ -59,6 +62,8 @@ p,<mapId>,<x>,<y>                     # Player starting position
 f,<mapId>,<x>,<y>,<kind>,<amount>     # Hide an item on the tile already placed there, found by interacting with it
 q,<mapId>,<x>,<y>,<wanted>,<amount>,<rewardKind>,<rewardAmount>,<text>
                                       # Quest villager: wants items (POTION) or to see a creature (Ice Dog)
+r,<mapId>,<x>,<y>,<line>,<arriveX>,<arriveY>  # Bus driver or conductor (BUS or TRAIN), and where passengers get off in this room
+a,<mapId>,<x>,<y>,<text>              # Writing on the tile already placed there, read out on CONFIRM (signs)
 n,<mapId>,<x>,<y>[,<initiatesBattle>] # NPC; trailing bool is optional, defaults to true
 ```
 
@@ -120,12 +125,18 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 
 **Changing combos**:
 - The player's attack is always three picks. `Combo` turns them into hits, effects and a block according to how many are strikes, status moves or `Moves.GUARD` (`Move.getKind()`), and holds all the balancing numbers
-- `Battle.combine(moves)` gives the combo at its current strength: using the same three moves again in a row weakens it
+- `Battle.combine(moves)` gives the combo at its current strength: using the same three moves again in a row weakens it, and each heal in a battle weakens the next (`getHealingStrength`, enemies too)
 - `ComboMenu` collects the picks and `ComboConfirmMenu` shows the result; both are a `ComboPreview`, which `GameScreen` draws
 
 **Changing wild encounters**:
 - `WildArea` lists the species and level range for each room, by room name. `Combatant.atLevel()` scales stats without evolving
 - Trainers choose moves with `SmartMoveSelector`; wild creatures use `RandomMoveSelector`
+
+**Adding a bus or train stop**:
+- Place an `r` line in the room. `TransitNPC.stopsOf()` finds every stop itself, in room order, and `TravelMenu` offers the ones in rooms the player has visited (`GameManager.isVisited()`). Fares are in `TransitLine`
+
+**Adding a trainer**:
+- One battling `n` per room, and an entry in `TrainerType` with that room's id. `getVictoryText()` announces a gate the win opened; the gate itself is a door locked with `NPC,<room>,<x>,<y>`. Beating the last trainer (`isFinalTrainerRoom`) ends the game
 
 **After a battle**:
 - `Battle.getGrowths()` lists who leveled up (benched members get half experience). `GameController` queues their messages and evolution scenes as follow-ups, shown one per CONFIRM

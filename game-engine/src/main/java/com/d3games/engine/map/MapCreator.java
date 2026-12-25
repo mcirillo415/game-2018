@@ -155,6 +155,12 @@ public class MapCreator {
 		} else if (type == 'f') {
 			gameManager.get(mapRef).get(x, y).setHiddenItem(
 					new Reward(values[valueOffset], Integer.parseInt(values[valueOffset + 1])));
+		} else if (type == 'r') {
+			new TransitNPC(gameManager.get(mapRef).get(x, y), TransitLine.valueOf(values[valueOffset]),
+					Integer.parseInt(values[valueOffset + 1]), Integer.parseInt(values[valueOffset + 2]));
+		} else if (type == 'a') {
+			gameManager.get(mapRef).get(x, y).setSignText(
+					String.join(",", Arrays.copyOfRange(values, valueOffset, values.length)));
 		} else if (type == 'h') {
 			new HealerNPC(gameManager.get(mapRef).get(x, y));
 		}

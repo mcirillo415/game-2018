@@ -69,6 +69,7 @@ public final class Combo {
 
 	private final List<Move> moves;
 	private final double strength;
+	private final double healingStrength;
 	private final Type type;
 	private final ElementType elementType;
 	private final List<Move> hits = new ArrayList<Move>();
@@ -76,15 +77,19 @@ public final class Combo {
 	private final int guards;
 
 	public Combo(List<Move> moves) {
-		this(moves, 1);
+		this(moves, 1, 1);
 	}
 
-	/** @param strength below 1 for a combo that is wearing off from being repeated */
-	public Combo(List<Move> moves, double strength) {
+	/**
+	 * @param strength below 1 for a combo that is wearing off from being repeated
+	 * @param healingStrength below 1 once healing has been used in this battle
+	 */
+	public Combo(List<Move> moves, double strength, double healingStrength) {
 		if (moves.size() != SIZE)
 			throw new IllegalArgumentException("A combo takes " + SIZE + " moves");
 		this.moves = Collections.unmodifiableList(new ArrayList<Move>(moves));
 		this.strength = strength;
+		this.healingStrength = healingStrength;
 		List<Move> strikes = new ArrayList<Move>();
 		Map<Move, Integer> statuses = new LinkedHashMap<Move, Integer>();
 		int guardCount = 0;
@@ -103,7 +108,7 @@ public final class Combo {
 		for (Map.Entry<Move, Integer> status : statuses.entrySet())
 			effects.add(effectOf(status.getKey(), status.getValue()));
 		if (type == Type.IRON_GUARD)
-			effects.add(new Effect(Move.healing("Iron Guard", ElementType.NORMAL, IRON_GUARD_HEAL * strength, false), 1));
+			effects.add(new Effect(Move.healing("Iron Guard", ElementType.NORMAL, IRON_GUARD_HEAL * strength * healingStrength, false), 1));
 	}
 
 	private static Type typeOf(List<Move> strikes, int guards) {
@@ -176,7 +181,7 @@ public final class Combo {
 		if (move.getHealFraction() > 0) {
 			double scale = count == 1 ? 0.5 : count == 2 ? 1 : 1.6;
 			return new Effect(Move.healing(move.getName(), move.getElementType(),
-					move.getHealFraction() * scale * strength, move.curesStatus()), 1);
+					move.getHealFraction() * scale * strength * healingStrength, move.curesStatus()), 1);
 		}
 		int stages = move.getStatStages() * (count == 3 ? 2 : 1);
 		return new Effect(Move.changingStat(move.getName(), move.getElementType(), move.getChangedStat(), stages),

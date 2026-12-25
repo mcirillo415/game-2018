@@ -93,6 +93,12 @@ public class WorldReachabilityTest {
 	/** Tries every way of pushing the boulders around: the player must always be able to get out again. */
 	@Test
 	public void bouldersCanNeverShutThePlayerIn() {
+		pushBouldersEveryWay();
+		explore(game.getPlayer().pos); // opens every gate, so there are more ways to come in
+		pushBouldersEveryWay();
+	}
+
+	private void pushBouldersEveryWay() {
 		for (GameMap map : game.getAll()) {
 			if (map.getBoulders().isEmpty())
 				continue;

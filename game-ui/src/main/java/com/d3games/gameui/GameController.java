@@ -272,6 +272,8 @@ public class GameController extends KeyAdapter {
 	private void closeMenu() {
 		setActiveMenu(GameManager.getInstance().getMainMenu());
 		gameMode = GameMode.WORLD_MAP;
+		if (GameManager.getInstance().isMessagePending())
+			message = GameManager.getInstance().consumePendingMessage();
 	}
 
 	private void openMenu(Menu newMenu) {
@@ -556,6 +558,9 @@ public class GameController extends KeyAdapter {
 			if (growth.isEvolved())
 				followUps.add(now -> startEvolution(growth, now));
 		}
+		TrainerType trainer = battle.getSourceNpc() != null ? TrainerType.forRoomId(battle.getSourceNpc().mapId) : null;
+		if (battle.getState() == BattleState.PLAYER_WON && trainer != null && trainer.getVictoryText() != null)
+			followUps.add(now -> message = trainer.getVictoryText());
 	}
 
 	/** Moves on to the next message or scene; an evolution can't be skipped before its reveal. */

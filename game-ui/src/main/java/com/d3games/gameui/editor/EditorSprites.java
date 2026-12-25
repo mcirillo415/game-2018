@@ -21,6 +21,7 @@ public class EditorSprites {
 		CHARACTER_IMAGES.put(CharacterType.SHOP, load("/com/d3games/gameui/characters/npc/shopkeeper.png"));
 		CHARACTER_IMAGES.put(CharacterType.DIALOGUE, load("/com/d3games/gameui/characters/npc/villager.png"));
 		CHARACTER_IMAGES.put(CharacterType.QUEST, load("/com/d3games/gameui/characters/npc/villager.png"));
+		CHARACTER_IMAGES.put(CharacterType.TRANSIT, load("/com/d3games/gameui/characters/npc/conductor.png"));
 		CHARACTER_IMAGES.put(CharacterType.BOULDER, load("/com/d3games/gameui/characters/boulder.png"));
 		CHARACTER_IMAGES.put(CharacterType.HEALER, load("/com/d3games/gameui/characters/npc/healer.png"));
 		CHARACTER_IMAGES.put(CharacterType.PLAYER_START, load("/com/d3games/gameui/characters/player/playerFront.png"));

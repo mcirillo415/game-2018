@@ -10,6 +10,7 @@
 	
 	<modules>
 		<module>pokemon-clone-core</module>
+		<module>pokemon-clone-balance</module>
 	</modules>
 
 	<properties>

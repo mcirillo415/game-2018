@@ -46,6 +46,16 @@ public class GameMap {
 		this.roomName = roomName;
 	}
 
+	/** The room's name as players see it, e.g. "Port Solmar" for port_solmar. */
+	public String getDisplayName() {
+		if (roomName == null)
+			return "Map " + id;
+		StringBuilder name = new StringBuilder();
+		for (String word : roomName.split("_"))
+			name.append(name.length() > 0 ? " " : "").append(word.substring(0, 1).toUpperCase()).append(word.substring(1));
+		return name.toString();
+	}
+
 	/** The room's setting, e.g. "snow", which decides its base ground; null for the default. */
 	public String getTheme() {
 		return theme;

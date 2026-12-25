@@ -60,7 +60,9 @@ o,1,3,8
 t,1,3,8,rock
 o,1,4,0
 t,1,4,0,rock
-s,1,4,1
+o,1,4,1
+t,1,4,1,signpost
+a,1,4,1,North: Route 5 and the coast. This gate opens for the Valley Champion.
 s,1,4,2
 s,1,4,3
 s,1,4,4
@@ -70,8 +72,8 @@ s,1,4,6
 s,1,4,7
 o,1,4,8
 t,1,4,8,rock
-o,1,5,0
-t,1,5,0,rock
+d,1,5,0,desert_junction,18,15,NPC,champion_hall,6,8
+t,1,5,0,gate
 s,1,5,1
 s,1,5,2
 s,1,5,3

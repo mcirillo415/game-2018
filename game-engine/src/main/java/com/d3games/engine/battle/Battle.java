@@ -17,6 +17,8 @@ public class Battle {
 	/** What a combo keeps of its strength each time it is used again in a row, and the least it can fall to. */
 	private static final double REPEAT_STRENGTH = 0.85;
 	private static final double LEAST_STRENGTH = 0.5;
+	/** What healing moves keep of their strength after each use, so no one can heal through a battle forever. */
+	private static final double HEALING_KEPT = 0.75;
 
 	private final Party party;
 	private final Combatant enemy;
@@ -35,6 +37,7 @@ public class Battle {
 	private int lastBagIndex;
 	private List<String> lastCombo = Collections.emptyList();
 	private int comboRepeats;
+	private final Map<Combatant, Integer> healsUsed = new HashMap<Combatant, Integer>();
 	/** The share of the enemy's next hit the player blocks. */
 	private double block;
 
@@ -124,7 +127,12 @@ public class Battle {
 		double strength = 1;
 		if (comboKey(moves).equals(lastCombo))
 			strength = Math.max(LEAST_STRENGTH, Math.pow(REPEAT_STRENGTH, comboRepeats));
-		return new Combo(moves, strength);
+		return new Combo(moves, strength, getHealingStrength(party.getActive()));
+	}
+
+	/** How well healing moves still work for a combatant: 1 at first, less after each one in this battle. */
+	public double getHealingStrength(Combatant combatant) {
+		return Math.pow(HEALING_KEPT, healsUsed.getOrDefault(combatant, 0));
 	}
 
 	/** Remembers a combo as the last one used, so that using it again wears it down. */
@@ -175,10 +183,10 @@ public class Battle {
 		return effect;
 	}
 
-	/** As playerStatusMove, but as only a part of the turn. */
+	/** As playerStatusMove, but as only a part of the turn. Any healing is taken to be scaled already, by combine. */
 	public String playerEffect(Move move) {
 		ensureActive();
-		return applyStatusMove(move, party.getActive(), enemy);
+		return applyStatusMove(move, party.getActive(), enemy, 1);
 	}
 
 	/** What each party member who can still battle gets for a win without having fought. */
@@ -226,7 +234,7 @@ public class Battle {
 			Move move = enemyMoveSelector.selectMove(enemy, player);
 			lastEnemyMove = move;
 			if (move.isStatusMove())
-				lastEnemyMoveEffect = applyStatusMove(move, enemy, player);
+				lastEnemyMoveEffect = applyStatusMove(move, enemy, player, getHealingStrength(enemy));
 			else
 				enemyDamagingMove(move, player);
 		}
@@ -307,7 +315,7 @@ public class Battle {
 		}
 	}
 
-	private String applyStatusMove(Move move, Combatant user, Combatant target) {
+	private String applyStatusMove(Move move, Combatant user, Combatant target, double healingStrength) {
 		StringBuilder effect = new StringBuilder();
 		StatusEffect targetStatusBefore = target.getStatus();
 		applyMoveStatus(move, target);
@@ -318,10 +326,12 @@ public class Battle {
 			effect.append(" But it missed!");
 
 		int healthBefore = user.getHealth();
-		user.heal((int) Math.round(user.getMaximumHealth() * move.getHealFraction()));
-		if (user.getHealth() > healthBefore)
+		user.heal((int) Math.round(user.getMaximumHealth() * move.getHealFraction() * healingStrength));
+		if (user.getHealth() > healthBefore) {
+			healsUsed.merge(user, 1, Integer::sum);
 			effect.append(" ").append(user.getName()).append(" recovered ")
 					.append(user.getHealth() - healthBefore).append(" HP!");
+		}
 		if (move.curesStatus() && user.getStatus() != StatusEffect.NONE) {
 			effect.append(" ").append(user.getName()).append(" is no longer affected by ")
 					.append(user.getStatus()).append("!");

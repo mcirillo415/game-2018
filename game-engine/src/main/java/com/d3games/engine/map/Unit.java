@@ -13,6 +13,7 @@ public abstract class Unit {
 	private Player character;
 	private String style;
 	private Reward hiddenItem;
+	private String signText;
 
 	public Unit() {
 	}
@@ -42,6 +43,11 @@ public abstract class Unit {
 
 	public void setStyle(String style) {
 		this.style = style;
+	}
+
+	/** What is written here, for signs; it is read out instead of the scenery's usual description. */
+	public void setSignText(String signText) {
+		this.signText = signText;
 	}
 
 	/** Hides something here for the player to find by interacting with the tile. */
@@ -116,6 +122,8 @@ public abstract class Unit {
 	public String prompt() {
 		if (character != null)
 			return character.prompt();
+		if (signText != null)
+			return signText;
 		return (WorldObject.interact(this) + " " + takeHiddenItem()).trim();
 	}
 }

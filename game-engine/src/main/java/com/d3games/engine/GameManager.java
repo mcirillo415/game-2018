@@ -2,6 +2,8 @@ package com.d3games.engine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.Combatant;
@@ -43,6 +45,7 @@ public class GameManager {
 		private String pendingMessage;
 		private List<MapCoordinate> collectedPickups = new ArrayList<MapCoordinate>();
 		private List<MapCoordinate> defeatedNpcs = new ArrayList<MapCoordinate>();
+		private Set<Integer> visitedMaps = new TreeSet<Integer>();
 		private KeyRing keyRing;
 		private MapCoordinate pendingSourceNpc;
 	}
@@ -87,6 +90,20 @@ public class GameManager {
 
 	public void setPlayer(Player player) {
 		state.player = player;
+		recordVisited(player.getMap().getId());
+	}
+
+	/** Remembers a room the player has been to, so that buses and trains will go there. */
+	public void recordVisited(int mapId) {
+		state.visitedMaps.add(mapId);
+	}
+
+	public boolean isVisited(int mapId) {
+		return state.visitedMaps.contains(mapId);
+	}
+
+	public Set<Integer> getVisitedMaps() {
+		return state.visitedMaps;
 	}
 
 	public Combatant getPlayerCombatant() {
