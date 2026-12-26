@@ -9,6 +9,7 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,13 +20,18 @@ import com.d3games.survivors.progress.Profile;
 import com.d3games.survivors.world.Body;
 import com.d3games.survivors.world.Blade;
 import com.d3games.survivors.world.Boss;
+import com.d3games.survivors.world.Choice;
 import com.d3games.survivors.world.Effect;
 import com.d3games.survivors.world.Enemy;
+import com.d3games.survivors.world.EnemyShot;
+import com.d3games.survivors.world.Exploder;
 import com.d3games.survivors.world.Gem;
 import com.d3games.survivors.world.Hero;
+import com.d3games.survivors.world.Mine;
 import com.d3games.survivors.world.Pickup;
 import com.d3games.survivors.world.Projectile;
 import com.d3games.survivors.world.ProjectileKind;
+import com.d3games.survivors.world.Rarity;
 import com.d3games.survivors.world.Upgrade;
 import com.d3games.survivors.world.World;
 import com.d3games.survivors.world.WorldEvent;
@@ -220,9 +226,9 @@ public class SurvivorsCanvas extends GameCanvas {
 		if (!world.isChoosing())
 			return;
 		upgradeMenu = new Menu((world.isOpeningTreasure() ? "Treasure" : "Level " + world.getLevel()) + "! Choose an upgrade");
-		for (Upgrade upgrade : world.getChoices())
-			upgradeMenu.add(labelOf(upgrade), () -> {
-				world.choose(upgrade);
+		for (Choice choice : world.getChoices())
+			upgradeMenu.add(labelOf(choice.getUpgrade()), () -> {
+				world.choose(choice);
 				openUpgradeMenu();
 				return MenuResult.close();
 			});
@@ -361,6 +367,8 @@ public class SurvivorsCanvas extends GameCanvas {
 	private void paintBodies(Graphics2D g, double left, double top, double progress) {
 		Hero hero = world.getHero();
 		paintAura(g);
+		for (Mine mine : world.getMines())
+			paint(g, Art.MINE, mine, left, top, progress);
 		for (Gem gem : world.getGems())
 			paint(g, Art.GEM, gem, left, top, progress);
 		for (Pickup pickup : world.getPickups())
@@ -372,19 +380,56 @@ public class SurvivorsCanvas extends GameCanvas {
 				inView.add(enemy);
 		inView.sort(Comparator.comparingDouble(Body::getY));
 		for (Enemy enemy : inView)
-			paint(g, Art.of(enemy), enemy, left, top, progress);
+			if (enemy instanceof Exploder && enemy.isWindingUp())
+				paintBlastWarning(g, enemy, left, top, progress);
+		for (Enemy enemy : inView)
+			paintEnemy(g, enemy, left, top, progress);
 		paintHero(g, hero);
 		for (Blade blade : world.getBlades())
 			paint(g, Art.BLADE, blade, left, top, progress);
 		for (Projectile projectile : world.getProjectiles()) {
 			if (projectile.getKind() == ProjectileKind.SPEAR)
 				paintSpear(g, projectile, left, top, progress);
+			else if (projectile.getKind() == ProjectileKind.BOOMERANG)
+				paintBoomerang(g, projectile, left, top, progress);
 			else
 				paint(g, projectile.getKind() == ProjectileKind.FIREBALL ? Art.FIREBALL : Art.BOLT, projectile, left, top,
 						progress);
 		}
 		for (Effect effect : world.getEffects())
 			paintEffect(g, effect, left, top);
+		for (EnemyShot shot : world.getEnemyShots())
+			paint(g, Art.ENEMY_SHOT, shot, left, top, progress);
+	}
+
+	/** Slowed and frozen enemies have a pale blue sheen. */
+	private void paintEnemy(Graphics2D g, Enemy enemy, double left, double top, double progress) {
+		paint(g, Art.of(enemy), enemy, left, top, progress);
+		if (!enemy.isCold())
+			return;
+		double radius = enemy.getRadius();
+		g.setColor(new Color(150, 220, 255, 120));
+		g.fill(new Ellipse2D.Double(enemy.getDrawX(progress) - left - radius, enemy.getDrawY(progress) - top - radius,
+				2 * radius, 2 * radius));
+	}
+
+	private void paintBoomerang(Graphics2D g, Projectile boomerang, double left, double top, double progress) {
+		Graphics2D turned = (Graphics2D) g.create();
+		turned.translate(boomerang.getDrawX(progress) - left, boomerang.getDrawY(progress) - top);
+		turned.rotate(world.getSecondsSurvived() * 16);
+		turned.drawImage(Art.BOOMERANG, -Art.BOOMERANG.getWidth() / 2, -Art.BOOMERANG.getHeight() / 2, null);
+		turned.dispose();
+	}
+
+	/** Shows how far to run from an exploder. */
+	private static void paintBlastWarning(Graphics2D g, Enemy exploder, double left, double top, double progress) {
+		double radius = Exploder.BLAST_RADIUS;
+		Ellipse2D circle = new Ellipse2D.Double(exploder.getDrawX(progress) - left - radius,
+				exploder.getDrawY(progress) - top - radius, 2 * radius, 2 * radius);
+		g.setColor(new Color(255, 70, 50, 45));
+		g.fill(circle);
+		g.setColor(new Color(255, 90, 60, 170));
+		g.draw(circle);
 	}
 
 	private void paintAura(Graphics2D g) {
@@ -420,6 +465,18 @@ public class SurvivorsCanvas extends GameCanvas {
 			g.setColor(new Color(255, 150, 50, alpha));
 			g.fill(new Ellipse2D.Double(effect.getX() - left - radius, effect.getY() - top - radius, 2 * radius,
 					2 * radius));
+		} else if (effect.getKind() == Effect.Kind.PULSE) {
+			double radius = effect.getRadius() * (0.3 + 0.7 * effect.getProgress());
+			Ellipse2D circle = new Ellipse2D.Double(effect.getX() - left - radius, effect.getY() - top - radius, 2 * radius,
+					2 * radius);
+			g.setColor(new Color(140, 215, 255, alpha / 3));
+			g.fill(circle);
+			g.setColor(new Color(200, 240, 255, alpha));
+			g.setStroke(new BasicStroke(3));
+			g.draw(circle);
+			g.setStroke(new BasicStroke(1));
+		} else if (effect.getKind() == Effect.Kind.LIGHTNING) {
+			paintLightning(g, effect, left, top, alpha);
 		} else {
 			double radius = effect.getRadius();
 			double inner = radius * 0.72;
@@ -433,6 +490,30 @@ public class SurvivorsCanvas extends GameCanvas {
 		}
 	}
 
+	/** A zigzag that is different each time but doesn't jitter while it can be seen. */
+	private static void paintLightning(Graphics2D g, Effect effect, double left, double top, int alpha) {
+		Random random = new Random(Double.hashCode(effect.getX() + effect.getAngle()));
+		int parts = Math.max(2, (int) (effect.getRadius() / 18));
+		Path2D path = new Path2D.Double();
+		for (int i = 0; i <= parts; i++) {
+			double along = effect.getRadius() * i / parts;
+			double aside = i == 0 || i == parts ? 0 : random.nextDouble() * 16 - 8;
+			double x = effect.getX() - left + Math.cos(effect.getAngle()) * along - Math.sin(effect.getAngle()) * aside;
+			double y = effect.getY() - top + Math.sin(effect.getAngle()) * along + Math.cos(effect.getAngle()) * aside;
+			if (i == 0)
+				path.moveTo(x, y);
+			else
+				path.lineTo(x, y);
+		}
+		g.setColor(new Color(120, 150, 255, alpha));
+		g.setStroke(new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(path);
+		g.setColor(new Color(240, 245, 255, Math.min(255, alpha + 80)));
+		g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(path);
+		g.setStroke(new BasicStroke(1));
+	}
+
 	/** The view follows the hero, so they are always in the middle of it. */
 	private void paintHero(Graphics2D g, Hero hero) {
 		int x = WIDTH / 2;
@@ -442,6 +523,10 @@ public class SurvivorsCanvas extends GameCanvas {
 		if (hero.isHurting()) {
 			g.setColor(new Color(255, 60, 50, 110));
 			g.fillOval(x - 16, y - 16, 32, 32);
+		}
+		if (hero.hasShield()) {
+			g.setColor(new Color(130, 210, 255, 200));
+			g.drawOval(x - 20, y - 20, 40, 40);
 		}
 		Ui.hpBar(g, x - 20, y + 20, 40, 6, hero.getHealth(), hero.getMaxHealth());
 	}
@@ -497,8 +582,8 @@ public class SurvivorsCanvas extends GameCanvas {
 		Ui.hudPlate(g, "Beaten: " + world.getKills(), WIDTH - 12, 20, Ui.ACCENT, true);
 		int weaponX = 12;
 		for (Upgrade weapon : world.getWeapons())
-			weaponX += 6 + Ui.hudPlate(g, weapon.getTitle() + " " + world.getPicks(weapon), weaponX, HEIGHT - 32, Ui.TEXT,
-					false);
+			weaponX += 6 + Ui.hudPlate(g, weapon.getTitle() + " " + world.getPicks(weapon), weaponX, HEIGHT - 32,
+					world.isLegendary(weapon) ? Ui.ACCENT : Ui.TEXT, false);
 		if (world.getSecondsSurvived() < HINT_SECONDS) {
 			g.setFont(Ui.HEADING);
 			Ui.centeredText(g, "Arrow keys or WASD to move. You attack by yourself.", WIDTH / 2, HEIGHT - 80, Ui.TEXT);
@@ -524,18 +609,28 @@ public class SurvivorsCanvas extends GameCanvas {
 
 	private void paintUpgradeMenu(Graphics2D g) {
 		dimScene(g);
-		int w = 380;
+		int w = 460;
 		int rowHeight = 30;
-		int h = 46 + upgradeMenu.getDisplayNames().size() * rowHeight + 74;
+		int h = 46 + upgradeMenu.getDisplayNames().size() * rowHeight + 94;
 		int x = (WIDTH - w) / 2;
 		int y = (HEIGHT - h) / 2;
-		Upgrade selected = world.getChoices().get(upgradeMenu.getSelectedIndex());
+		Choice choice = world.getChoices().get(upgradeMenu.getSelectedIndex());
+		Upgrade selected = choice.getUpgrade();
 		int contentY = Ui.titledPanel(g, upgradeMenu.getTitle(), null, x, y, w, h);
 		g.setFont(Ui.HEADING);
 		Ui.menuList(g, upgradeMenu.getDisplayNames(), upgradeMenu.getSelectedIndex(), x + 12, contentY, w - 24,
-				h - 120, rowHeight);
+				h - 140, rowHeight);
+		for (int i = 0; i < world.getChoices().size(); i++) {
+			Rarity rarity = world.getChoices().get(i).getRarity();
+			g.setFont(Ui.SMALL);
+			int tagWidth = g.getFontMetrics().stringWidth(rarity.getTitle()) + 10;
+			Ui.tag(g, rarity.getTitle(), x + w - 22 - tagWidth, contentY + i * rowHeight + 19, Art.of(rarity));
+		}
 		g.setFont(Ui.BODY);
-		Ui.shadowedText(g, selected.getDescription(world.getPicks(selected)), x + 16, y + h - 48, Ui.TEXT);
+		Ui.shadowedText(g, selected.getDescription(world.getPicks(selected), choice.getRarity()), x + 16, y + h - 68,
+				Ui.TEXT);
+		if (selected.getBonus(choice.getRarity()) != null)
+			Ui.shadowedText(g, selected.getBonus(choice.getRarity()), x + 16, y + h - 48, Ui.ACCENT);
 		Ui.shadowedText(g, "Picked " + world.getPicks(selected) + " of " + selected.getMaxPicks() + " times", x + 16,
 				y + h - 28, Ui.TEXT_DIM);
 		g.setFont(Ui.BODY);

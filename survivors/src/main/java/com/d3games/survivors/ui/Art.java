@@ -12,6 +12,7 @@ import com.d3games.survivors.world.Boss;
 import com.d3games.survivors.world.Enemy;
 import com.d3games.survivors.world.EnemyKind;
 import com.d3games.survivors.world.Pickup;
+import com.d3games.survivors.world.Rarity;
 
 /** The game's pictures, drawn once in code as placeholders until there is real art. */
 final class Art {
@@ -29,11 +30,27 @@ final class Art {
 	private static final BufferedImage[][] BOSSES = bosses();
 	private static final Map<Pickup.Kind, BufferedImage> PICKUPS = pickups();
 	static final BufferedImage FIREBALL = fireball();
+	static final BufferedImage ENEMY_SHOT = enemyShot();
 	static final BufferedImage BLADE = blade();
+	static final BufferedImage BOOMERANG = boomerang();
+	static final BufferedImage MINE = mine();
 	static final BufferedImage GEM = gem();
 	static final BufferedImage GROUND = ground();
 
 	private Art() {
+	}
+
+	static Color of(Rarity rarity) {
+		switch (rarity) {
+		case RARE:
+			return new Color(64, 128, 232);
+		case EPIC:
+			return new Color(160, 76, 214);
+		case LEGENDARY:
+			return new Color(226, 134, 24);
+		default:
+			return new Color(104, 112, 136);
+		}
 	}
 
 	/** White for a moment when hit, and red while winding up. */
@@ -151,6 +168,10 @@ final class Art {
 		images.put(EnemyKind.RUNNER, enemy(24, all, new Color(226, 132, 48), new Color(136, 64, 20), 1));
 		images.put(EnemyKind.BRUTE, enemy(52, all, new Color(168, 158, 146), new Color(92, 80, 74), 2));
 		images.put(EnemyKind.CHARGER, enemy(36, all, new Color(92, 92, 190), new Color(44, 44, 110), 3));
+		images.put(EnemyKind.SPLITTER, enemy(46, all, new Color(70, 160, 150), new Color(24, 84, 84), 4));
+		images.put(EnemyKind.SPLITLING, enemy(22, all, new Color(100, 196, 184), new Color(24, 84, 84), 4));
+		images.put(EnemyKind.EXPLODER, enemy(36, all, new Color(58, 56, 68), new Color(20, 18, 26), 5));
+		images.put(EnemyKind.SPITTER, enemy(40, all, new Color(112, 170, 64), new Color(196, 74, 140), 6));
 		return images;
 	}
 
@@ -167,6 +188,19 @@ final class Art {
 			g.fillPolygon(new int[] { 10, 16, 22 }, new int[] { 9, 0, 9 }, 3);
 		} else if (shape == 2) { // shoulders
 			g.fillRoundRect(1, 14, 30, 14, 12, 12);
+		} else if (shape == 4) { // lumps, about to come off
+			g.fillOval(0, 14, 12, 12);
+			g.fillOval(20, 14, 12, 12);
+			g.fillOval(10, 0, 12, 12);
+		} else if (shape == 5) { // a burning fuse
+			g.fillRect(14, 2, 4, 6);
+			g.setColor(new Color(255, 170, 50));
+			g.fillOval(12, 0, 8, 5);
+			g.setColor(all != null ? all : outline);
+		} else if (shape == 6) { // petals
+			for (int i = 0; i < 8; i++)
+				g.fillOval((int) Math.round(11 + 11 * Math.cos(i * Math.PI / 4)),
+						(int) Math.round(12 + 11 * Math.sin(i * Math.PI / 4)), 10, 10);
 		} else { // long horns
 			g.fillPolygon(new int[] { 0, 6, 13 }, new int[] { 0, 15, 8 }, 3);
 			g.fillPolygon(new int[] { 32, 26, 19 }, new int[] { 0, 15, 8 }, 3);
@@ -205,6 +239,20 @@ final class Art {
 		return image;
 	}
 
+	/** Pink with a dark edge, unlike anything of the hero's. */
+	private static BufferedImage enemyShot() {
+		BufferedImage image = new BufferedImage(18, 18, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = pen(image);
+		g.setColor(new Color(90, 10, 60));
+		g.fillOval(0, 0, 18, 18);
+		g.setColor(new Color(255, 80, 170));
+		g.fillOval(2, 2, 14, 14);
+		g.setColor(new Color(255, 215, 235));
+		g.fillOval(6, 6, 6, 6);
+		g.dispose();
+		return image;
+	}
+
 	/** A four-pointed star, which looks right whichever way it is going. */
 	private static BufferedImage blade() {
 		BufferedImage image = new BufferedImage(22, 22, BufferedImage.TYPE_INT_ARGB);
@@ -213,6 +261,34 @@ final class Art {
 		g.fillPolygon(new int[] { 11, 14, 22, 14, 11, 8, 0, 8 }, new int[] { 0, 8, 11, 14, 22, 14, 11, 8 }, 8);
 		g.setColor(new Color(214, 224, 238));
 		g.fillPolygon(new int[] { 11, 13, 19, 13, 11, 9, 3, 9 }, new int[] { 3, 9, 11, 13, 19, 13, 11, 9 }, 8);
+		g.dispose();
+		return image;
+	}
+
+	private static BufferedImage boomerang() {
+		BufferedImage image = new BufferedImage(28, 28, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = pen(image);
+		int[] x = { 3, 14, 25, 21, 14, 7 };
+		int[] y = { 22, 3, 22, 25, 13, 25 };
+		g.setColor(new Color(236, 176, 84));
+		g.fillPolygon(x, y, 6);
+		g.setColor(new Color(110, 66, 26));
+		g.drawPolygon(x, y, 6);
+		g.dispose();
+		return image;
+	}
+
+	private static BufferedImage mine() {
+		BufferedImage image = new BufferedImage(22, 22, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = pen(image);
+		g.setColor(new Color(150, 200, 240, 60));
+		g.fillOval(0, 0, 22, 22);
+		g.setColor(new Color(70, 84, 104));
+		g.fillOval(3, 5, 16, 13);
+		g.setColor(new Color(130, 150, 176));
+		g.fillOval(5, 6, 12, 8);
+		g.setColor(new Color(90, 220, 255));
+		g.fillOval(9, 8, 4, 4);
 		g.dispose();
 		return image;
 	}

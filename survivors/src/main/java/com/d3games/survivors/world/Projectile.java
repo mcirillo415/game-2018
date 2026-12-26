@@ -2,6 +2,7 @@ package com.d3games.survivors.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /** Something the hero shot or threw. It flies straight until it has hit all the enemies it can. */
 public class Projectile extends Body {
@@ -13,6 +14,7 @@ public class Projectile extends Body {
 	private final double damage;
 	private final double blastRadius;
 	private final List<Enemy> alreadyHit = new ArrayList<>();
+	private BiConsumer<World, Enemy> hitEffect = (world, enemy) -> { };
 	private int hitsLeft;
 	private double secondsLeft;
 
@@ -32,9 +34,28 @@ public class Projectile extends Body {
 
 	void update(World world, double seconds) {
 		rememberPosition();
-		moveBy(Math.cos(angle) * kind.getSpeed() * seconds, Math.sin(angle) * kind.getSpeed() * seconds);
+		move(world, seconds);
 		secondsLeft -= seconds;
 		world.forEachEnemyWithin(getX(), getY(), getRadius(), enemy -> hit(world, enemy));
+	}
+
+	/** Override for one that doesn't fly straight. */
+	void move(World world, double seconds) {
+		fly(angle, kind.getSpeed() * seconds);
+	}
+
+	final void fly(double direction, double distance) {
+		moveBy(Math.cos(direction) * distance, Math.sin(direction) * distance);
+	}
+
+	/** Lets this hit the same enemies again. */
+	final void forgetHits() {
+		alreadyHit.clear();
+	}
+
+	/** Something more to do to each enemy hit, once it has been hurt. */
+	void setHitEffect(BiConsumer<World, Enemy> effect) {
+		hitEffect = effect;
 	}
 
 	private void hit(World world, Enemy enemy) {
@@ -46,6 +67,7 @@ public class Projectile extends Body {
 			world.explode(getX(), getY(), blastRadius, damage);
 		else
 			world.strike(enemy, damage);
+		hitEffect.accept(world, enemy);
 	}
 
 	boolean isSpent() {

@@ -3,7 +3,7 @@ package com.d3games.survivors.world;
 /** Something to be seen for a moment, such as an explosion. By then it has already done its damage. */
 public class Effect {
 	public enum Kind {
-		SWING, BLAST
+		SWING, BLAST, PULSE, LIGHTNING
 	}
 
 	private static final double SWING_SECONDS = 0.18;
@@ -35,6 +35,16 @@ public class Effect {
 
 	static Effect blast(double x, double y, double radius) {
 		return new Effect(Kind.BLAST, x, y, 0, 2 * Math.PI, radius, BLAST_SECONDS);
+	}
+
+	static Effect pulse(Body hero, double radius) {
+		return new Effect(Kind.PULSE, hero.getX(), hero.getY(), 0, 2 * Math.PI, radius, BLAST_SECONDS);
+	}
+
+	/** Its radius is its length, along its angle. */
+	static Effect lightning(Body from, Body to) {
+		return new Effect(Kind.LIGHTNING, from.getX(), from.getY(), from.angleTo(to), 0, from.distanceTo(to),
+				SWING_SECONDS);
 	}
 
 	/** False once it is over. */

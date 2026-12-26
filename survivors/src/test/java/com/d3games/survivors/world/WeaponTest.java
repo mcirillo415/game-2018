@@ -44,6 +44,10 @@ public class WeaponTest {
 			assertEquals("enemy " + e, expected[e], hurt[e]);
 	}
 
+	private Choice offerOf(Upgrade upgrade) {
+		return world.getChoices().stream().filter(choice -> choice.getUpgrade() == upgrade).findFirst().orElse(null);
+	}
+
 	private void levelUp(Weapon weapon, int level) {
 		while (weapon.getLevel() < level)
 			weapon.levelUp();
@@ -128,6 +132,99 @@ public class WeaponTest {
 	}
 
 	@Test
+	public void lightningJumpsFromEnemyToEnemy() {
+		start(Upgrade.LIGHTNING);
+		assertHurt(0.1, new boolean[] { true, true, true }, dummy(150, 0), dummy(230, 0), dummy(150, 90));
+	}
+
+	@Test
+	public void aBoomerangCutsOnTheWayOutAndBack() {
+		start(Upgrade.AURA);
+		Enemy enemy = dummy(120, 0);
+		world.launch(new Boomerang(world.getHero(), 0, 1000));
+		run(0.6);
+		assertEquals(0.99, enemy.getHealthShare(), 1e-9);
+		run(1.2);
+		assertEquals(0.98, enemy.getHealthShare(), 1e-9);
+		assertTrue("caught again", world.getProjectiles().isEmpty());
+	}
+
+	@Test
+	public void aMineWaitsForAnEnemyThenHurtsThoseAround() {
+		start(Upgrade.MINES);
+		run(STEP);
+		assertEquals(1, world.getMines().size());
+		assertHurt(0.1, new boolean[] { true, true, false }, dummy(15, 0), dummy(60, 0), dummy(150, 0));
+	}
+
+	@Test
+	public void minesDoNotPileUpForever() {
+		start(Upgrade.MINES);
+		for (int i = 0; i < 30 / STEP; i++) {
+			world.getHero().heal();
+			world.update(STEP, 1, 0);
+			while (world.isChoosing())
+				world.choose(world.getChoices().get(0));
+		}
+		assertTrue(world.getMines().size() <= 2 * Mine.LIFE_SECONDS / 0.5);
+	}
+
+	@Test
+	public void frostSlowsWhatIsNear() {
+		start(Upgrade.FROST);
+		Enemy near = new Enemy(EnemyKind.GRUNT, 110, 0, 50, 100_000);
+		world.add(near);
+		run(STEP);
+		double x = near.getX();
+		run(1);
+		assertTrue(near.isCold());
+		assertTrue(x - near.getX() < 38 && x - near.getX() > 25);
+	}
+
+	@Test
+	public void bossesCannotBeFrozenAndAreHardlySlowed() {
+		start(Upgrade.AURA);
+		Boss boss = new Boss(1, 100, 1000, caller -> { });
+		boss.placeAt(1000, 0);
+		boss.freeze(5);
+		boss.slow(0.1, 5);
+		boss.update(world.getHero(), 1);
+		assertEquals(920, boss.getX(), 1e-6);
+	}
+
+	@Test
+	public void aStrongerSlowingIsNotReplacedByAWeakerOne() {
+		start(Upgrade.AURA);
+		Enemy enemy = new Enemy(EnemyKind.GRUNT, 1000, 0, 100, 1000);
+		enemy.slow(0.4, 5);
+		enemy.slow(0.9, 5);
+		enemy.update(world.getHero(), 1);
+		assertEquals(960, enemy.getX(), 1e-6);
+		enemy.freeze(2);
+		enemy.update(world.getHero(), 1);
+		assertEquals(960, enemy.getX(), 0);
+	}
+
+	@Test
+	public void legendaryWeaponsDoSomethingNew() {
+		start(Upgrade.BOLTS);
+		world.take(Upgrade.BOLTS, Rarity.LEGENDARY);
+		assertHurt(0.5, new boolean[] { true, true }, dummy(150, 0), dummy(-170, 0));
+
+		start(Upgrade.SPEAR);
+		world.take(Upgrade.SPEAR, Rarity.LEGENDARY);
+		Enemy frozen = dummy(150, 0);
+		run(0.4);
+		assertTrue(frozen.isCold());
+
+		start(Upgrade.BLADES);
+		world.take(Upgrade.BLADES, Rarity.LEGENDARY);
+		run(STEP);
+		assertEquals(6, world.getBlades().size());
+		assertEquals(Blades.OUTER_ORBIT_RADIUS, world.getBlades().get(3).distanceTo(world.getHero()), 1e-6);
+	}
+
+	@Test
 	public void strengthAndQuickHandsHelpEveryWeapon() {
 		start(Upgrade.AURA);
 		world.add(new Enemy(EnemyKind.GRUNT, 50, 0, 0, 14)); // 6 at a time, so 3 hits: at once, 0.5 s and 1 s
@@ -136,8 +233,8 @@ public class WeaponTest {
 
 		start(Upgrade.AURA);
 		for (int i = 0; i < 2; i++) {
-			Upgrade.DAMAGE.apply(world.getHero());
-			Upgrade.ATTACK_SPEED.apply(world.getHero());
+			Upgrade.DAMAGE.apply(world.getHero(), Rarity.COMMON);
+			Upgrade.ATTACK_SPEED.apply(world.getHero(), Rarity.COMMON);
 		}
 		world.add(new Enemy(EnemyKind.GRUNT, 50, 0, 0, 14)); // now 7.8 at a time, so 2 hits
 		run(0.45);
@@ -151,7 +248,8 @@ public class WeaponTest {
 			});
 			fresh.add(new Gem(0, 0, fresh.getExperienceNeeded()));
 			fresh.update(STEP, 0, 0);
-			assertTrue(fresh.getChoices().stream().anyMatch(choice -> choice.isWeapon() && choice != Upgrade.BOLTS));
+			assertTrue(fresh.getChoices().stream().map(Choice::getUpgrade)
+					.anyMatch(upgrade -> upgrade.isWeapon() && upgrade != Upgrade.BOLTS));
 		}
 	}
 
@@ -160,18 +258,19 @@ public class WeaponTest {
 		for (Upgrade upgrade : Upgrade.values()) {
 			if (!upgrade.isWeapon())
 				continue;
-			assertFalse(upgrade.getDescription(0).equals(upgrade.getDescription(1)));
+			assertFalse(upgrade.getDescription(0, Rarity.COMMON)
+					.equals(upgrade.getDescription(1, Rarity.COMMON)));
 			start(upgrade);
 			world.fillTo(60);
 			for (int level = 1; level < Weapon.MAX_LEVEL; level++) {
-				while (!world.getChoices().contains(upgrade)) {
+				while (offerOf(upgrade) == null) {
 					if (world.isChoosing())
 						world.choose(world.getChoices().get(0));
 					world.getHero().heal();
 					world.add(new Gem(world.getHero().getX(), world.getHero().getY(), world.getExperienceNeeded()));
 					world.update(STEP, 0, 0);
 				}
-				world.choose(upgrade);
+				world.choose(offerOf(upgrade));
 			}
 			assertEquals(Weapon.MAX_LEVEL, world.getPicks(upgrade));
 		}

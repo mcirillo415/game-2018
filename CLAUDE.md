@@ -40,12 +40,16 @@ Another game gets its own top-level module that depends on `game-toolkit`, never
 - To add a permanent upgrade, add an entry to `PermanentUpgrade`; the shop (`UpgradeShopMenu`) lists it by itself. It is saved by its enum name, so renaming one loses what players bought. What a run earns is in `World.getCoins()`
 - `SpatialGrid` finds nearby enemies. Rebuild it after moving them, and check distances yourself
 - Balancing numbers are constants in `World`, `Hero`, `Charger` and `Boss`, each enemy's in `EnemyKind`, each weapon's in its own class, and the other effects in `Upgrade`
-- To add an enemy, add an entry to `EnemyKind` and a picture in `Art.enemies()`. For one that does more than walk at the hero, extend `Enemy` (see `Charger`) and create it in `Enemy.create()`
+- To add an enemy, add an entry to `EnemyKind` and a picture in `Art.enemies()`. For one that does more than walk at the hero, extend `Enemy` (see `Charger`, or `Spitter` for one that acts on the `World`) and create it in `Enemy.create()`
+- Enemies act while the list of them is being gone through, so what they start (blasts, shots) is carried out later in `World.update()`. All damage to the hero goes through `World.hurtHero()`
+- `EnemyKind`'s `atMost()` limits how many of a kind there can be at once. Use it for anything that shoots
 - `World.bringBoss()` brings the bosses, one every `SECONDS_BETWEEN_BOSSES`; the last one beaten wins the run. What they do is in `Boss`
 - `Pickup.Kind` lists what can lie on the ground; what each does is in `World.use()`, and its picture in `Art.pickup()`
-- An enemy that brings others adds them to `World.arrivals`, as the list of enemies can't change while they move
-- To add an upgrade, add an entry to `Upgrade`: name, description, how often it can be picked, and what it changes on the `Hero`. It is then offered by itself
-- To add a weapon, extend `Weapon` (or `ProjectileWeapon`) and add an `Upgrade` entry with a description for each of its 5 levels, which must match the numbers in the class. Weapons act through `World`: `forEachEnemyWithin()`, `strike()`, `explode()`, `launch()`, and `show()` for an `Effect` to be drawn
+- An enemy that brings others (`World.surround()`) adds them to `World.arrivals`, as the list of enemies can't change while they move
+- To add an upgrade, add an entry to `Upgrade`: name, how often it can be picked, description, amounts for common/rare/epic, what it changes on the `Hero`, and the bonus only legendary ones bring. It is then offered by itself
+- The world offers `Choice`s: an `Upgrade` in a `Rarity`. `Rarity` holds how often each turns up and how much damage a weapon gains. Chests skip common
+- To add a weapon, extend `Weapon` (or `ProjectileWeapon`) and add an `Upgrade` entry with its legendary trick and a description for each of its 5 levels, which must match the numbers in the class. Multiply damage by `getPower()`, and do the trick when `isLegendary()`. Weapons act through `World`: `forEachEnemyWithin()`, `strike()`, `explode()`, `launch()`, and `show()` for an `Effect` to be drawn
+- `World.strike()` is for attacks and can turn out critical. `Enemy.slow()` and `freeze()` handle bosses by themselves
 - A `Projectile`'s `maxHits` is how it pierces: 1 stops at the first enemy, `UNLIMITED` goes through everything
 - On a new level, `World.isChoosing()` is true and the world stands still until `choose()` is called
 

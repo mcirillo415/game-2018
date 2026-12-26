@@ -3,6 +3,7 @@ package com.d3games.survivors.world;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,11 +32,14 @@ public class World {
 	 */
 	static final int FIRST_HEALTH = 20;
 	private static final double HEALTH_GROWTH = 0.1;
-	private static final double HEALTH_GROWTH_SQUARED = 0.0005;
+	private static final double HEALTH_GROWTH_SQUARED = 0.0015;
 
 	/** A boss comes each time this much has passed, until there are no more. Beating the last one wins. */
 	public static final double SECONDS_BETWEEN_BOSSES = 150;
 	private static final int RUNNERS_PER_CALL = 6;
+	static final int SPLITLINGS_PER_SPLITTER = 3;
+	/** What an exploder does to the rest of the horde, compared to a grunt's health. */
+	private static final double BLAST_SHARE_OF_GRUNT = 2;
 
 	/**
 	 * Pickups drop by the clock, from the first enemy beaten once one is due. If each enemy had a
@@ -58,14 +62,23 @@ public class World {
 	static final int COINS_FOR_WINNING = 100;
 	/** With more weapons to find than this, each run ends up with a different set. */
 	public static final int MAX_WEAPONS = 4;
+	static final int CRITICAL_FACTOR = 3;
+	static final double THORNS_RADIUS = 110;
+	static final double THORNS_DAMAGE = 40;
+
 	private static final int FIRST_LEVEL_EXPERIENCE = 5;
 	private static final int EXPERIENCE_GROWTH_PER_LEVEL = 3;
+	/** Makes late levels much dearer, so that there are still upgrades worth picking near the end of a run. */
+	private static final double EXPERIENCE_GROWTH_SQUARED = 0.1;
 
 	private final Random random;
 	private final Consumer<WorldEvent> listener;
 	private final Hero hero = new Hero();
 	private final List<Enemy> enemies = new ArrayList<>();
 	private final List<Projectile> projectiles = new ArrayList<>();
+	private final List<EnemyShot> enemyShots = new ArrayList<>();
+	/** Exploders whose fuse burnt down this step, to go off once everyone has moved and fought. */
+	private final List<Exploder> goingOff = new ArrayList<>();
 	private final List<Effect> effects = new ArrayList<>();
 	private final List<Gem> gems = new ArrayList<>();
 	private final List<Pickup> pickups = new ArrayList<>();
@@ -86,7 +99,7 @@ public class World {
 	private int kills;
 	private int level = 1;
 	private int experience;
-	private List<Upgrade> choices = Collections.emptyList();
+	private List<Choice> choices = Collections.emptyList();
 
 	public World(Random random, Consumer<WorldEvent> listener) {
 		this(random, listener, Upgrade.BOLTS);
@@ -101,7 +114,7 @@ public class World {
 	World(Random random, Consumer<WorldEvent> listener, Upgrade firstWeapon) {
 		this.random = random;
 		this.listener = listener;
-		take(firstWeapon);
+		take(firstWeapon, Rarity.COMMON);
 	}
 
 	/**
@@ -113,12 +126,15 @@ public class World {
 			return;
 		secondsSurvived += seconds;
 		hero.rememberPosition();
+		hero.recoverOverTime(seconds);
 		hero.walk(directionX, directionY, seconds);
 		spawnDueEnemies(seconds);
 		if (bossesSoFar < Boss.COUNT && secondsSurvived >= (bossesSoFar + 1) * SECONDS_BETWEEN_BOSSES)
 			bringBoss(bossesSoFar + 1);
 		moveEnemies(seconds);
 		fight(seconds);
+		goOff();
+		moveEnemyShots(seconds);
 		touchHero();
 		secondsToNextPickup -= seconds;
 		collectPickups();
@@ -142,25 +158,36 @@ public class World {
 	private void spawnEnemy(double second) {
 		EnemyKind kind = pickKind(second);
 		double speed = kind.getMinSpeed() + random.nextDouble() * (kind.getMaxSpeed() - kind.getMinSpeed());
-		Enemy enemy = Enemy.create(kind, speed, (int) Math.round(gruntHealth() * kind.getHealthFactor()));
+		Enemy enemy = create(kind, speed);
 		placeOutOfSight(enemy);
 		enemies.add(enemy);
 	}
 
+	private Enemy create(EnemyKind kind, double speed) {
+		return Enemy.create(kind, speed, (int) Math.round(gruntHealth() * kind.getHealthFactor()), this);
+	}
+
 	private EnemyKind pickKind(double second) {
+		List<EnemyKind> possible = new ArrayList<>();
 		int total = 0;
-		for (EnemyKind kind : EnemyKind.values())
-			if (kind.getFirstSecond() <= second)
-				total += kind.getWeight();
-		int pick = random.nextInt(total);
 		for (EnemyKind kind : EnemyKind.values()) {
-			if (kind.getFirstSecond() > second)
-				continue;
+			if (kind.getFirstSecond() <= second && kind.getWeight() > 0 && hasRoomFor(kind)) {
+				possible.add(kind);
+				total += kind.getWeight();
+			}
+		}
+		int pick = random.nextInt(total);
+		for (EnemyKind kind : possible) {
 			pick -= kind.getWeight();
 			if (pick < 0)
 				return kind;
 		}
 		throw new AssertionError("The weights add up to more than their total");
+	}
+
+	private boolean hasRoomFor(EnemyKind kind) {
+		return kind.getMaxAtOnce() == Integer.MAX_VALUE
+				|| enemies.stream().filter(enemy -> enemy.getKind() == kind).count() < kind.getMaxAtOnce();
 	}
 
 	private double gruntHealth() {
@@ -179,15 +206,32 @@ public class World {
 	}
 
 	private void callRunners(Boss boss) {
-		EnemyKind kind = EnemyKind.RUNNER;
-		for (int i = 0; i < RUNNERS_PER_CALL; i++) {
-			double angle = i * 2 * Math.PI / RUNNERS_PER_CALL;
-			double distance = boss.getRadius() + kind.getRadius();
-			Enemy runner = Enemy.create(kind, kind.getMaxSpeed(),
-					(int) Math.round(gruntHealth() * kind.getHealthFactor()));
-			runner.placeAt(boss.getX() + Math.cos(angle) * distance, boss.getY() + Math.sin(angle) * distance);
-			arrivals.add(runner);
+		surround(boss, EnemyKind.RUNNER, RUNNERS_PER_CALL, boss.getRadius() + EnemyKind.RUNNER.getRadius());
+	}
+
+	/** Splitters burst into smaller ones, unless the horde is as big as it gets. */
+	private void split(Enemy splitter) {
+		if (enemies.size() + arrivals.size() + SPLITLINGS_PER_SPLITTER <= MAX_ENEMIES)
+			surround(splitter, EnemyKind.SPLITLING, SPLITLINGS_PER_SPLITTER, splitter.getRadius());
+	}
+
+	/** Has new enemies join the horde in a circle around another. */
+	private void surround(Enemy middle, EnemyKind kind, int count, double distance) {
+		for (int i = 0; i < count; i++) {
+			double angle = i * 2 * Math.PI / count;
+			Enemy enemy = create(kind, kind.getMaxSpeed());
+			enemy.placeAt(middle.getX() + Math.cos(angle) * distance, middle.getY() + Math.sin(angle) * distance);
+			arrivals.add(enemy);
 		}
+	}
+
+	void blowUp(Exploder exploder) {
+		goingOff.add(exploder);
+	}
+
+	void spit(Spitter spitter) {
+		enemyShots.add(new EnemyShot(spitter, hero));
+		report(WorldEvent.ENEMY_SPAT);
 	}
 
 	private void placeOutOfSight(Enemy enemy) {
@@ -233,8 +277,8 @@ public class World {
 		effects.removeIf(effect -> !effect.update(seconds));
 		for (Weapon weapon : weapons.values())
 			weapon.update(this, seconds);
-		for (Projectile projectile : projectiles)
-			projectile.update(this, seconds);
+		for (int i = 0; i < projectiles.size(); i++) // some add more as they hit
+			projectiles.get(i).update(this, seconds);
 		projectiles.removeIf(Projectile::isSpent);
 		enemies.removeIf(enemy -> !enemy.isAlive());
 	}
@@ -275,6 +319,9 @@ public class World {
 		case FIREBALL:
 			report(WorldEvent.FIREBALL_THROWN);
 			break;
+		case BOOMERANG:
+			report(WorldEvent.BOOMERANG_THROWN);
+			break;
 		}
 	}
 
@@ -284,15 +331,32 @@ public class World {
 		report(WorldEvent.EXPLOSION);
 	}
 
+	/** Whether something with this chance, from 0 to 1, comes about this time. */
+	boolean happens(double chance) {
+		return chance > 0 && random.nextDouble() < chance;
+	}
+
+	Random getRandom() {
+		return random;
+	}
+
+	/** Hurts an enemy by an attack, which may turn out much stronger than usual. */
 	void strike(Enemy enemy, double damage) {
+		hurt(enemy, happens(hero.getCriticalChance()) ? damage * CRITICAL_FACTOR : damage);
+	}
+
+	private void hurt(Enemy enemy, double damage) {
 		enemy.hit(damage);
 		if (!enemy.isAlive()) {
 			kills++;
+			hero.recover(hero.getHealthPerKill());
 			report(WorldEvent.ENEMY_KILLED);
 			if (enemy instanceof Boss)
 				beatBoss((Boss) enemy);
 			else
 				dropPickupIfDue(enemy);
+			if (enemy.getKind() == EnemyKind.SPLITTER)
+				split(enemy);
 			dropGem(enemy);
 		}
 	}
@@ -332,14 +396,54 @@ public class World {
 
 	// ---------------------------------------------------------------- what happens to the hero
 
+	/** An exploder that goes off by itself leaves no gem, but whatever it takes with it does. */
+	private void goOff() {
+		for (Exploder exploder : goingOff) {
+			if (!exploder.isAlive())
+				continue;
+			exploder.hit(Double.MAX_VALUE);
+			explode(exploder.getX(), exploder.getY(), Exploder.BLAST_RADIUS, gruntHealth() * BLAST_SHARE_OF_GRUNT);
+			if (exploder.distanceTo(hero) < Exploder.BLAST_RADIUS + hero.getRadius())
+				hurtHero(Exploder.BLAST_DAMAGE);
+		}
+		if (!goingOff.isEmpty())
+			enemies.removeIf(enemy -> !enemy.isAlive());
+		goingOff.clear();
+	}
+
+	private void moveEnemyShots(double seconds) {
+		for (EnemyShot shot : enemyShots)
+			shot.update(seconds);
+		enemyShots.removeIf(shot -> {
+			if (!shot.touches(hero))
+				return shot.isSpent();
+			hurtHero(EnemyShot.DAMAGE);
+			return true;
+		});
+	}
+
+	private void hurtHero(int damage) {
+		if (isOver() || hero.isSafe())
+			return;
+		if (happens(hero.getDodgeChance()) || hero.useShield()) {
+			hero.avoidHit();
+			report(WorldEvent.HIT_AVOIDED);
+			return;
+		}
+		hero.hurt(damage);
+		report(hero.isAlive() ? WorldEvent.HERO_HURT : WorldEvent.HERO_DIED);
+		if (hero.isAlive() && hero.getThorns() > 0)
+			explode(hero.getX(), hero.getY(), THORNS_RADIUS, THORNS_DAMAGE * hero.getThorns() * hero.getAttackPower());
+	}
+
 	/** Of everything touching the hero, the one that hurts most counts. */
 	private void touchHero() {
 		int worst = 0;
 		for (Enemy enemy : enemies)
-			if (enemy.touches(hero))
+			if (enemy.isAlive() && enemy.touches(hero))
 				worst = Math.max(worst, enemy.getKind().getTouchDamage());
-		if (worst > 0 && hero.hurt(worst))
-			listener.accept(hero.isAlive() ? WorldEvent.HERO_HURT : WorldEvent.HERO_DIED);
+		if (worst > 0)
+			hurtHero(worst);
 	}
 
 	private void dropGem(Enemy enemy) {
@@ -375,7 +479,7 @@ public class World {
 		case BOMB:
 			show(Effect.blast(hero.getX(), hero.getY(), BOMB_RADIUS));
 			report(WorldEvent.EXPLOSION);
-			forEachEnemyWithin(hero.getX(), hero.getY(), BOMB_RADIUS, enemy -> strike(enemy,
+			forEachEnemyWithin(hero.getX(), hero.getY(), BOMB_RADIUS, enemy -> hurt(enemy,
 					enemy instanceof Boss ? enemy.getMaxHealth() * BOMB_SHARE_OF_BOSS : enemy.getMaxHealth()));
 			enemies.removeIf(enemy -> !enemy.isAlive());
 			break;
@@ -395,7 +499,7 @@ public class World {
 		gems.removeIf(gem -> {
 			if (!gem.touches(hero))
 				return false;
-			experience += gem.getValue();
+			experience += gem.getValue() * (happens(hero.getDoubleGemChance()) ? 2 : 1);
 			listener.accept(WorldEvent.GEM_COLLECTED);
 			return true;
 		});
@@ -418,7 +522,7 @@ public class World {
 	}
 
 	/** A few different upgrades at random, or none if every one has been picked as often as it can be. */
-	private List<Upgrade> pickChoices() {
+	private List<Choice> pickChoices() {
 		List<Upgrade> available = new ArrayList<>();
 		for (Upgrade upgrade : Upgrade.values())
 			if (getPicks(upgrade) < upgrade.getMaxPicks() && (!isNewWeapon(upgrade) || weapons.size() < MAX_WEAPONS))
@@ -427,7 +531,32 @@ public class World {
 		if (weapons.size() == 1) // make sure a second weapon can be had early on
 			available.stream().filter(this::isNewWeapon).findFirst()
 					.ifPresent(weapon -> Collections.swap(available, 0, available.indexOf(weapon)));
-		return available.subList(0, Math.min(CHOICES_PER_LEVEL, available.size()));
+		List<Choice> offered = new ArrayList<>();
+		for (Upgrade upgrade : available.subList(0, Math.min(CHOICES_PER_LEVEL + hero.getExtraChoices(), available.size())))
+			offered.add(new Choice(upgrade, pickRarity(upgrade)));
+		return offered;
+	}
+
+	/** Chests never hold anything common. A weapon learns its special trick only once. */
+	private Rarity pickRarity(Upgrade upgrade) {
+		List<Rarity> possible = new ArrayList<>(EnumSet.allOf(Rarity.class));
+		if (openingTreasure)
+			possible.remove(Rarity.COMMON);
+		if (isLegendary(upgrade))
+			possible.remove(Rarity.LEGENDARY);
+		double total = possible.stream().mapToDouble(rarity -> rarity.getWeight(hero.getLuck())).sum();
+		double pick = random.nextDouble() * total;
+		for (Rarity rarity : possible) {
+			pick -= rarity.getWeight(hero.getLuck());
+			if (pick < 0)
+				return rarity;
+		}
+		return possible.get(0);
+	}
+
+	/** Whether the hero has this weapon and it can do its special trick. */
+	public boolean isLegendary(Upgrade weapon) {
+		return weapons.containsKey(weapon) && weapons.get(weapon).isLegendary();
 	}
 
 	private boolean isNewWeapon(Upgrade upgrade) {
@@ -435,22 +564,25 @@ public class World {
 	}
 
 	/** Takes one of the {@link #getChoices() choices} and lets the world move again, unless another level is due. */
-	public void choose(Upgrade upgrade) {
-		if (!choices.contains(upgrade))
-			throw new IllegalArgumentException(upgrade + " is not on offer");
-		take(upgrade);
+	public void choose(Choice choice) {
+		if (!choices.contains(choice))
+			throw new IllegalArgumentException(choice.getUpgrade() + " is not on offer");
+		take(choice.getUpgrade(), choice.getRarity());
 		choices = Collections.emptyList();
 		offerUpgradeIfDue();
 	}
 
-	private void take(Upgrade upgrade) {
+	void take(Upgrade upgrade, Rarity rarity) {
 		picks.merge(upgrade, 1, Integer::sum);
-		if (!upgrade.isWeapon())
-			upgrade.apply(hero);
-		else if (weapons.containsKey(upgrade))
+		if (!upgrade.isWeapon()) {
+			upgrade.apply(hero, rarity);
+			return;
+		}
+		if (weapons.containsKey(upgrade))
 			weapons.get(upgrade).levelUp();
 		else
 			weapons.put(upgrade, upgrade.createWeapon());
+		weapons.get(upgrade).strengthen(rarity);
 	}
 
 	/** What the run has earned so far, to spend on permanent upgrades. */
@@ -470,7 +602,7 @@ public class World {
 		return isChoosing() && openingTreasure;
 	}
 
-	public List<Upgrade> getChoices() {
+	public List<Choice> getChoices() {
 		return Collections.unmodifiableList(choices);
 	}
 
@@ -503,6 +635,10 @@ public class World {
 		return Collections.unmodifiableList(projectiles);
 	}
 
+	public List<EnemyShot> getEnemyShots() {
+		return Collections.unmodifiableList(enemyShots);
+	}
+
 	public List<Effect> getEffects() {
 		return Collections.unmodifiableList(effects);
 	}
@@ -516,6 +652,12 @@ public class World {
 	public List<Blade> getBlades() {
 		Blades blades = (Blades) weapons.get(Upgrade.BLADES);
 		return blades == null ? Collections.emptyList() : Collections.unmodifiableList(blades.getBlades());
+	}
+
+	/** The mines lying about, if the hero lays any. */
+	public List<Mine> getMines() {
+		Mines mines = (Mines) weapons.get(Upgrade.MINES);
+		return mines == null ? Collections.emptyList() : Collections.unmodifiableList(mines.getMines());
 	}
 
 	/** How far the hero's aura reaches, or 0 if they have none. */
@@ -559,7 +701,9 @@ public class World {
 	}
 
 	public int getExperienceNeeded() {
-		return FIRST_LEVEL_EXPERIENCE + EXPERIENCE_GROWTH_PER_LEVEL * (level - 1);
+		int levels = level - 1;
+		return (int) (FIRST_LEVEL_EXPERIENCE + EXPERIENCE_GROWTH_PER_LEVEL * levels
+				+ EXPERIENCE_GROWTH_SQUARED * levels * levels);
 	}
 
 	public double getSecondsSurvived() {

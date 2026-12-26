@@ -162,7 +162,7 @@ public class SurvivorsCanvasTest {
 		frames(50);
 		assertEquals(time, canvas.getWorld().getSecondsSurvived(), 0);
 		draw();
-		Upgrade second = canvas.getWorld().getChoices().get(1);
+		Upgrade second = canvas.getWorld().getChoices().get(1).getUpgrade();
 		int before = canvas.getWorld().getPicks(second);
 		tap(KeyEvent.VK_DOWN);
 		tap(KeyEvent.VK_SPACE);
@@ -266,6 +266,31 @@ public class SurvivorsCanvasTest {
 		WorldTestAccess.addBossAndPickups(canvas.getWorld());
 		frames(2);
 		draw();
+	}
+
+	@Test
+	public void fusesAndEnemyShotsCanBeDrawn() {
+		WorldTestAccess.addSpecialEnemies(canvas.getWorld());
+		for (int i = 0; i < 150 && canvas.getWorld().getEnemyShots().isEmpty(); i++) {
+			frames(1);
+			draw();
+		}
+		assertFalse(canvas.getWorld().getEnemyShots().isEmpty());
+	}
+
+	@Test
+	public void everyWeaponAndItsSpecialTrickCanBeDrawn() {
+		WorldTestAccess.takeEverythingLegendary(canvas.getWorld());
+		canvas.getWorld().fillTo(150);
+		for (int i = 0; i < 300; i++) {
+			canvas.getWorld().getHero().heal();
+			frames(1);
+			if (canvas.getUpgradeMenu() != null)
+				tap(KeyEvent.VK_SPACE);
+			if (i % 5 == 0)
+				draw();
+		}
+		assertFalse(canvas.getWorld().getMines().isEmpty());
 	}
 
 	@Test

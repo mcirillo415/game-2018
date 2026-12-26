@@ -12,7 +12,12 @@ public enum SurvivorsSound implements Sound {
 	THROW(new Note(420, 25), new Note(520, 25)),
 	EXPLOSION(new Note(110, 50), new Note(75, 90)),
 	SWING(new Note(320, 20), new Note(250, 30)),
+	ZAP(new Note(1600, 15), new Note(900, 15), new Note(1300, 25)),
+	FROST(new Note(1050, 40), new Note(780, 60)),
+	DODGE(new Note(660, 30), new Note(990, 50)),
 	KILL(new Note(220, 30), new Note(140, 40)),
+	SPIT(new Note(300, 30), new Note(200, 40)),
+	FUSE(new Note(1200, 40), new Note(1500, 40), new Note(1800, 40)),
 	GEM(new Note(988, 25), new Note(1319, 35)),
 	LEVEL_UP(new Note(523, 70), new Note(659, 70), new Note(784, 70), new Note(1047, 120)),
 	PICKUP(new Note(587, 50), new Note(880, 90)),
@@ -39,13 +44,24 @@ public enum SurvivorsSound implements Sound {
 			return SHOT;
 		case SPEAR_THROWN:
 		case FIREBALL_THROWN:
+		case BOOMERANG_THROWN:
 			return THROW;
 		case EXPLOSION:
 			return EXPLOSION;
 		case SWORD_SWUNG:
 			return SWING;
+		case LIGHTNING_STRUCK:
+			return ZAP;
+		case FROST_PULSED:
+			return FROST;
+		case HIT_AVOIDED:
+			return DODGE;
 		case ENEMY_KILLED:
 			return KILL;
+		case ENEMY_SPAT:
+			return SPIT;
+		case FUSE_LIT:
+			return FUSE;
 		case GEM_COLLECTED:
 			return GEM;
 		case PICKUP_COLLECTED:

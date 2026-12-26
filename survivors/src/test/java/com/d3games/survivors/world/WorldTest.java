@@ -62,8 +62,8 @@ public class WorldTest {
 		double time = world.getSecondsSurvived();
 		world.update(STEP, 1, 0);
 		assertEquals(time, world.getSecondsSurvived(), 0);
-		Upgrade upgrade = world.getChoices().get(0);
-		world.choose(upgrade);
+		Upgrade upgrade = world.getChoices().get(0).getUpgrade();
+		world.choose(world.getChoices().get(0));
 		assertEquals(upgrade == Upgrade.BOLTS ? 2 : 1, world.getPicks(upgrade));
 		world.update(STEP, 1, 0);
 		assertTrue(world.getSecondsSurvived() > time);
@@ -98,13 +98,13 @@ public class WorldTest {
 		assertEquals(World.MAX_WEAPONS, world.getWeapons().size());
 		reachNextLevel();
 		assertFalse(world.isChoosing());
-		assertEquals(total + 2, world.getLevel());
+		assertTrue("gems that count double can bring more levels", world.getLevel() >= total + 2);
 	}
 
 	@Test
 	public void thickSkinRaisesHealthNowAndForLater() {
 		hero.hurt(30);
-		Upgrade.HEALTH.apply(hero);
+		Upgrade.HEALTH.apply(hero, Rarity.COMMON);
 		assertEquals(95, hero.getHealth());
 		assertEquals(125, hero.getMaxHealth());
 	}
@@ -193,7 +193,7 @@ public class WorldTest {
 	@Test
 	public void newKindsAppearAsTimeGoesOn() {
 		Set<EnemyKind> seen = EnumSet.noneOf(EnemyKind.class);
-		while (world.getSecondsSurvived() < 200) {
+		while (world.getSecondsSurvived() < 300) {
 			hero.heal();
 			step(1, 0);
 			for (Enemy enemy : world.getEnemies())

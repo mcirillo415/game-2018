@@ -8,6 +8,13 @@ class Bolts extends ProjectileWeapon {
 	}
 
 	@Override
+	void shootTowards(World world, double angle) {
+		super.shootTowards(world, angle);
+		if (isLegendary())
+			super.shootTowards(world, angle + Math.PI);
+	}
+
+	@Override
 	double getDamage() {
 		return getLevel() >= 5 ? 16 : 10;
 	}

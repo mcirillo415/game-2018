@@ -8,6 +8,7 @@ import java.util.Map;
 /** Blades that circle the hero, cutting whatever they pass through. */
 class Blades extends Weapon {
 	static final double ORBIT_RADIUS = 72;
+	static final double OUTER_ORBIT_RADIUS = 125;
 	/** How long before the blades can cut the same enemy again. */
 	static final double RECUT_SECONDS = 0.35;
 
@@ -22,17 +23,19 @@ class Blades extends Weapon {
 		angle += (getLevel() >= 5 ? 4 : 2.8) * hurried;
 		secondsToRecut.replaceAll((enemy, left) -> left - hurried);
 		secondsToRecut.values().removeIf(left -> left <= 0);
-		while (blades.size() < getCount())
+		while (blades.size() < getCount() * (isLegendary() ? 2 : 1))
 			blades.add(new Blade(hero.getX(), hero.getY()));
 		for (int i = 0; i < blades.size(); i++) {
 			Blade blade = blades.get(i);
-			double at = angle + i * 2 * Math.PI / blades.size();
+			boolean outer = i >= getCount(); // these go round the other way
+			double at = (outer ? -angle : angle) + i * 2 * Math.PI / getCount();
+			double orbit = outer ? OUTER_ORBIT_RADIUS : ORBIT_RADIUS;
 			blade.rememberPosition();
-			blade.moveBy(hero.getX() + Math.cos(at) * ORBIT_RADIUS - blade.getX(),
-					hero.getY() + Math.sin(at) * ORBIT_RADIUS - blade.getY());
+			blade.moveBy(hero.getX() + Math.cos(at) * orbit - blade.getX(),
+					hero.getY() + Math.sin(at) * orbit - blade.getY());
 			world.forEachEnemyWithin(blade.getX(), blade.getY(), blade.getRadius(), enemy -> {
 				if (secondsToRecut.putIfAbsent(enemy, RECUT_SECONDS) == null)
-					world.strike(enemy, getDamage() * hero.getAttackPower());
+					world.strike(enemy, getDamage() * getPower(hero));
 			});
 		}
 	}

@@ -16,12 +16,28 @@ abstract class ProjectileWeapon extends Weapon {
 		Enemy target = world.nearestEnemy(RANGE);
 		if (target == null)
 			return false;
-		Hero hero = world.getHero();
-		double angle = hero.angleTo(target);
-		for (int i = 0; i < getCount(); i++)
-			world.launch(new Projectile(kind, hero, angle + (i - (getCount() - 1) / 2.0) * SPREAD,
-					getDamage() * hero.getAttackPower(), getMaxHits(), getBlastRadius()));
+		shootTowards(world, world.getHero().angleTo(target));
 		return true;
+	}
+
+	/** Shoots once. Override to shoot in other directions as well. */
+	void shootTowards(World world, double angle) {
+		shootFan(world, angle, getCount());
+	}
+
+	final void shootFan(World world, double angle, int count) {
+		Hero hero = world.getHero();
+		for (int i = 0; i < count; i++)
+			world.launch(create(hero, angle + (i - (count - 1) / 2.0) * getSpread(), getDamage() * getPower(hero)));
+	}
+
+	Projectile create(Hero hero, double angle, double damage) {
+		return new Projectile(kind, hero, angle, damage, getMaxHits(), getBlastRadius());
+	}
+
+	/** The angle between those shot at once. */
+	double getSpread() {
+		return SPREAD;
 	}
 
 	abstract double getDamage();

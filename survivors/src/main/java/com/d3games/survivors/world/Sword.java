@@ -2,6 +2,7 @@ package com.d3games.survivors.world;
 
 /** Sweeps through everything on the side of the nearest enemy, once one comes within reach. */
 class Sword extends Weapon {
+	private static final double HEALTH_PER_CUT = 1 / 40.0;
 
 	@Override
 	boolean attack(World world) {
@@ -10,11 +11,14 @@ class Sword extends Weapon {
 		if (target == null)
 			return false;
 		double angle = hero.angleTo(target);
-		double damage = getDamage() * hero.getAttackPower();
+		double damage = getDamage() * getPower(hero);
 		world.forEachEnemyWithin(hero.getX(), hero.getY(), getReach(), enemy -> {
 			double difference = Math.IEEEremainder(hero.angleTo(enemy) - angle, 2 * Math.PI);
-			if (Math.abs(difference) <= getArc() / 2)
-				world.strike(enemy, damage);
+			if (Math.abs(difference) > getArc() / 2)
+				return;
+			world.strike(enemy, damage);
+			if (isLegendary())
+				hero.recover(HEALTH_PER_CUT);
 		});
 		world.show(Effect.swing(hero, angle, getArc(), getReach()));
 		world.report(WorldEvent.SWORD_SWUNG);

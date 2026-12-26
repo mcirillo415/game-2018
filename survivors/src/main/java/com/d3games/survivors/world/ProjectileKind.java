@@ -3,7 +3,8 @@ package com.d3games.survivors.world;
 public enum ProjectileKind {
 	BOLT(5, 420, 1.2),
 	SPEAR(8, 520, 1.1),
-	FIREBALL(8, 260, 1.8);
+	FIREBALL(8, 260, 1.8),
+	BOOMERANG(11, 480, 4);
 
 	private final double radius;
 	private final double speed;
