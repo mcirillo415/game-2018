@@ -5,6 +5,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.event.KeyEvent;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 
@@ -12,9 +15,12 @@ import javax.swing.JLabel;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import com.d3games.engine.GameManager;
+import com.d3games.engine.SaveManager;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Move;
 import com.d3games.engine.battle.Moves;
@@ -36,10 +42,18 @@ import com.d3games.engine.map.Unit;
 import com.d3games.engine.menu.ComboPreview;
 import com.d3games.engine.menu.MenuCreator;
 import com.d3games.engine.menu.ShopMenu;
+import com.d3games.toolkit.save.SaveFile;
+import com.d3games.toolkit.settings.Settings;
+import com.d3games.toolkit.settings.SettingsMenu;
+import com.d3games.toolkit.sound.SoundPlayer;
 
 public class GameControllerTest {
 	private final GameManager game = GameManager.getInstance();
+	private final Settings settings = new Settings(SaveFile.inMemory());
 	private GameController controller;
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	@Before
 	public void setup() throws Exception {
@@ -47,11 +61,58 @@ public class GameControllerTest {
 		MapCreator.getInstance().generateWorld(WildAreaTest.MANIFEST);
 		MenuCreator.getInstance().generateMenu();
 		MenuCreator.getInstance().generateBattleMenu();
-		controller = new GameController(() -> { }, true);
+		controller = new GameController(() -> { }, true, settings, noSave());
+	}
+
+	private File noSave() {
+		return new File(folder.getRoot(), "none.txt");
+	}
+
+	@Test
+	public void theStartMenuBeginsANewGameWithOneKey() {
+		controller = new GameController(() -> { }, false, settings, noSave());
+		assertEquals(GameMode.TITLE, controller.getGameMode());
+		assertEquals(Arrays.asList("New game", "Settings", "Quit"), controller.getStartMenu().getMenu().getDisplayNames());
+		press(KeyEvent.VK_SPACE);
+		assertEquals(GameMode.WORLD_MAP, controller.getGameMode());
+	}
+
+	@Test
+	public void continueLoadsTheSave() throws Exception {
+		File save = folder.newFile("save.txt");
+		game.getWallet().add(123);
+		int saved = game.getWallet().getBalance();
+		SaveManager.getInstance().save(save);
+		game.getWallet().add(1000);
+		controller = new GameController(() -> { }, false, settings, save);
+		press(KeyEvent.VK_SPACE);
+		assertEquals(GameMode.WORLD_MAP, controller.getGameMode());
+		assertEquals(saved, game.getWallet().getBalance());
+	}
+
+	@Test
+	public void aSaveThatCannotBeReadLeavesTheStartMenuOpen() throws Exception {
+		File damaged = folder.newFile("save.txt");
+		Files.write(damaged.toPath(), "player=0,1,1".getBytes(StandardCharsets.UTF_8));
+		controller = new GameController(() -> { }, false, settings, damaged);
+		press(KeyEvent.VK_SPACE);
+		assertEquals(GameMode.TITLE, controller.getGameMode());
+		assertEquals("Failed to load the game.", controller.getStartMenu().getMessage());
+	}
+
+	@Test
+	public void settingsCanBeChangedFromTheGameMenuToo() {
+		MenuCreator.getInstance().getMainMenu().add("Settings", new SettingsMenu(settings));
+		press(KeyEvent.VK_P, KeyEvent.VK_UP, KeyEvent.VK_RIGHT, KeyEvent.VK_LEFT, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT);
+		assertEquals(Settings.MAX_VOLUME - 1, settings.getVolume());
+		press(KeyEvent.VK_UP, KeyEvent.VK_SPACE); // Back
+		assertEquals("MENU", controller.getActiveMenu().getTitle());
+		assertEquals(GameMode.MENU, controller.getGameMode());
 	}
 
 	@After
 	public void cleanup() {
+		SoundPlayer.setVolume(1);
 		game.reset();
 	}
 

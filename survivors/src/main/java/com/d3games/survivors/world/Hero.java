@@ -14,6 +14,7 @@ public class Hero extends Body {
 	private double pickupRange = PICKUP_RANGE;
 	private double attackPower = 1;
 	private double attackSpeed = 1;
+	private double coinShare = 1;
 	private int maxHealth = MAX_HEALTH;
 	private int health = MAX_HEALTH;
 	private double safeSeconds;
@@ -73,6 +74,15 @@ public class Hero extends Body {
 
 	void addAttackSpeed(double share) {
 		attackSpeed += share;
+	}
+
+	void addCoinShare(double share) {
+		coinShare += share;
+	}
+
+	/** What the coins a run earns are multiplied by. */
+	double getCoinShare() {
+		return coinShare;
 	}
 
 	/** What the damage of every weapon is multiplied by. */

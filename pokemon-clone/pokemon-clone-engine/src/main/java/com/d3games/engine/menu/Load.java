@@ -17,7 +17,7 @@ public class Load implements MenuItem {
 		if (battle != null && battle.isActive())
 			return MenuResult.message("Can't load during a battle!");
 
-		File file = new File("save.txt");
+		File file = SaveManager.SAVE_FILE;
 		if (!file.exists())
 			return MenuResult.message("No save file found!");
 

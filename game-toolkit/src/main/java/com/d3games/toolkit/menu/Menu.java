@@ -35,7 +35,10 @@ public class Menu implements MenuItem {
 		parentMenu = parent;
 	}
 
-	/** The labels to draw, in order. Override to build labels that change while the menu is open. */
+	/**
+	 * The labels to draw, in order. Override to build labels that change while the menu is open.
+	 * Anything after a tab is drawn at the right edge, for values and prices.
+	 */
 	public List<String> getDisplayNames() {
 		return Collections.unmodifiableList(itemNames);
 	}
@@ -73,6 +76,19 @@ public class Menu implements MenuItem {
 			return null;
 		selected = 0;
 		return parentMenu;
+	}
+
+	/**
+	 * Lowers (-1) or raises (1) the selected item's value, such as a volume; false if it has none.
+	 * Override in menus that hold values.
+	 */
+	public boolean adjust(int direction) {
+		return false;
+	}
+
+	/** A line about the selected item, or null. Override in menus whose items need explaining. */
+	public String getDescription() {
+		return null;
 	}
 
 	/** Opens the selected item if it is a submenu; does nothing for any other kind of item. */

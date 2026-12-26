@@ -32,6 +32,7 @@ public class SoundPlayer {
 	});
 
 	private static volatile boolean muted;
+	private static volatile double volume = 1;
 
 	private SoundPlayer() {
 	}
@@ -39,6 +40,11 @@ public class SoundPlayer {
 	/** Turns sound off, for tools that play the game without anyone listening. */
 	public static void setMuted(boolean muted) {
 		SoundPlayer.muted = muted;
+	}
+
+	/** From 0, silent, to 1, the default. Sounds that are already playing keep their volume. */
+	public static void setVolume(double volume) {
+		SoundPlayer.volume = Math.max(0, Math.min(1, volume));
 	}
 
 	/**
@@ -51,7 +57,7 @@ public class SoundPlayer {
 
 	/** Starts a sound and returns at once. Does nothing if too many are already playing. */
 	public static void play(Sound sound) {
-		if (!muted && LIMITER.tryStart(sound, System.currentTimeMillis()))
+		if (!muted && volume > 0 && LIMITER.tryStart(sound, System.currentTimeMillis()))
 			STARTER.execute(() -> start(sound));
 	}
 
@@ -64,7 +70,7 @@ public class SoundPlayer {
 		Clip clip = null;
 		boolean started = false;
 		try {
-			byte[] pcm = CACHE.computeIfAbsent(sound, SoundPlayer::synthesize);
+			byte[] pcm = scale(CACHE.computeIfAbsent(sound, SoundPlayer::synthesize), volume);
 			clip = AudioSystem.getClip();
 			closeWhenDone(clip, finish);
 			clip.open(FORMAT, pcm, 0, pcm.length);
@@ -90,6 +96,19 @@ public class SoundPlayer {
 				finish.run();
 			}
 		});
+	}
+
+	/** The same sound at another volume. The samples are 16 bits each, low byte first. */
+	static byte[] scale(byte[] pcm, double volume) {
+		if (volume == 1)
+			return pcm;
+		byte[] scaled = new byte[pcm.length];
+		for (int i = 0; i + 1 < pcm.length; i += 2) {
+			int sample = (int) (((pcm[i + 1] << 8) | (pcm[i] & 0xFF)) * volume);
+			scaled[i] = (byte) sample;
+			scaled[i + 1] = (byte) (sample >> 8);
+		}
+		return scaled;
 	}
 
 	private static byte[] synthesize(Sound sound) {

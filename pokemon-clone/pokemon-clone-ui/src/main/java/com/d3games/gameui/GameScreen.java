@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.d3games.engine.GameManager;
+import com.d3games.engine.SaveManager;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.Combatant;
 import com.d3games.engine.battle.Evolution;
@@ -33,6 +34,7 @@ import com.d3games.engine.menu.ComboPreview;
 import com.d3games.engine.menu.MovePreview;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.menu.Menu;
+import com.d3games.toolkit.settings.Settings;
 import com.d3games.toolkit.ui.Fade;
 import com.d3games.toolkit.ui.GameCanvas;
 import com.d3games.toolkit.ui.Ui;
@@ -81,13 +83,9 @@ public class GameScreen extends GameCanvas {
 	private long previousTeleportMillis;
 	private final Fade transition = new Fade();
 
-	public GameScreen() {
-		this(false);
-	}
-
-	public GameScreen(boolean skipTitleScreen) {
+	public GameScreen(boolean skipTitleScreen, Settings settings) {
 		super(LOGICAL_WIDTH, LOGICAL_HEIGHT);
-		controller = new GameController(this::repaint, skipTitleScreen);
+		controller = new GameController(this::repaint, skipTitleScreen, settings, SaveManager.SAVE_FILE);
 		keys = controller.getKeyBindings();
 		addKeyListener(controller);
 		start();
@@ -255,39 +253,26 @@ public class GameScreen extends GameCanvas {
 	private void paintTitleScreen(Graphics2D g2d, long now) {
 		int w = LOGICAL_WIDTH;
 		int h = LOGICAL_HEIGHT;
-		g2d.setPaint(new GradientPaint(0, 0, new Color(58, 92, 168), 0, h * 0.62f, new Color(168, 206, 240)));
+		g2d.setPaint(new GradientPaint(0, 0, new Color(58, 92, 168), 0, h * 0.56f, new Color(168, 206, 240)));
 		g2d.fillRect(0, 0, w, h);
 		g2d.setColor(new Color(92, 156, 92));
-		g2d.fillOval(-120, (int) (h * 0.55), w / 2 + 200, 260);
+		g2d.fillOval(-120, (int) (h * 0.49), w / 2 + 200, 260);
 		g2d.setColor(new Color(78, 140, 80));
-		g2d.fillOval(w / 2 - 60, (int) (h * 0.58), w / 2 + 200, 260);
-		g2d.setPaint(new GradientPaint(0, h * 0.68f, new Color(104, 176, 92), 0, h, new Color(58, 118, 64)));
-		g2d.fillRect(0, (int) (h * 0.68), w, h);
+		g2d.fillOval(w / 2 - 60, (int) (h * 0.52), w / 2 + 200, 260);
+		int groundY = (int) (h * 0.62);
+		g2d.setPaint(new GradientPaint(0, groundY, new Color(104, 176, 92), 0, h, new Color(58, 118, 64)));
+		g2d.fillRect(0, groundY, w, h);
 
-		g2d.setFont(Ui.TITLE);
-		FontMetrics metrics = g2d.getFontMetrics();
-		int titleWidth = metrics.stringWidth(GAME_TITLE);
-		int titleX = (w - titleWidth) / 2;
-		int titleY = 130;
-		g2d.setColor(new Color(20, 24, 48));
-		for (int dx = -3; dx <= 3; dx++)
-			for (int dy = -3; dy <= 3; dy++)
-				g2d.drawString(GAME_TITLE, titleX + dx, titleY + dy + 2);
-		g2d.setPaint(new GradientPaint(0, titleY - 34, new Color(255, 236, 140), 0, titleY, new Color(255, 170, 50)));
-		g2d.drawString(GAME_TITLE, titleX, titleY);
+		Ui.gameTitle(g2d, GAME_TITLE, w / 2, 100);
 
 		int bob = idleBobOffset(now, 0);
 		int spriteX = w / 2 - BATTLE_SPRITE / 2;
-		int spriteY = (int) (h * 0.68) - BATTLE_SPRITE + 12;
+		int spriteY = groundY - BATTLE_SPRITE + 6;
 		Ui.groundShadow(g2d, w / 2, spriteY + BATTLE_SPRITE - 6, 80, 16);
 		g2d.drawImage(ImageResources.getImage(controller.getPlayer(), Direction.DOWN), spriteX, spriteY + bob, BATTLE_SPRITE,
 				BATTLE_SPRITE, this);
 
-		if ((now / 600) % 2 == 0) {
-			g2d.setFont(Ui.HEADING);
-			Ui.centeredText(g2d, "Press " + keys.keyName(GameAction.CONFIRM) + " to start", w / 2, h - 70, Color.WHITE);
-		}
-		g2d.setFont(Ui.BODY);
+		controller.getStartMenu().paint(g2d, w / 2, groundY + 16, 240);
 	}
 
 	// ---------------------------------------------------------------- world

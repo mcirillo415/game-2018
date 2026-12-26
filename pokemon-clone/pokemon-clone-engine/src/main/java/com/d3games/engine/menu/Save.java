@@ -1,6 +1,5 @@
 package com.d3games.engine.menu;
 
-import java.io.File;
 import java.io.IOException;
 
 import com.d3games.engine.GameManager;
@@ -18,7 +17,7 @@ public class Save implements MenuItem {
 			return MenuResult.message("Can't save during a battle!");
 
 		try {
-			SaveManager.getInstance().save(new File("save.txt"));
+			SaveManager.getInstance().save(SaveManager.SAVE_FILE);
 			return MenuResult.message("Game saved!");
 		} catch (IOException ex) {
 			return MenuResult.message("Failed to save the game.");

@@ -26,7 +26,11 @@ java -jar pokemon-clone/pokemon-clone-core/target/pokemon-clone-core-0.0.1-SNAPS
 ```
 
 That jar holds the whole game, so it can be copied and shared on its own. Saving writes `save.txt` to
-the folder the game is started from. Add `--skip-title` to go straight into the game.
+the folder the game is started from, and Continue on the start menu loads it. Add `--skip-title` to go
+straight into the game.
+
+The sound volume and full screen are under Settings, on the start menu and in the game's own menu. They
+are kept in `.d3games/pokeclone.properties` in your home folder.
 
 ## The world
 
@@ -95,6 +99,11 @@ Outlast a horde that keeps growing, and beat the boss that comes at 10 minutes t
 Beaten enemies drop gems. Collect enough to reach a new level, and pick one of three upgrades.
 The art is a placeholder.
 
+Each run earns coins: one for every 6 seconds, 20 for each boss beaten and 100 for winning. Spend them on
+permanent upgrades from the start menu. Your best time, fastest win, coins and upgrades are kept in
+`.d3games/survivors.properties` in your home folder. They are saved when a run ends, so to stop early
+without losing the run's coins, pause and choose "End this run" before closing the window.
+
 You start with bolts and can carry four weapons. Pick one again to improve it, up to level 5.
 
 | Weapon | What it does |
@@ -130,10 +139,12 @@ java -jar survivors/target/survivors-0.0.1-SNAPSHOT.jar
 | Key | Action |
 |---|---|
 | Arrow keys or WASD | Move |
-| P or Escape | Pause |
-| Up and down | Look through the upgrades |
-| Space or Enter | Pick an upgrade, continue, or try again |
+| P or Escape | Pause, or go back in a menu |
+| Up and down | Look through a menu |
+| Left and right | Change a setting |
+| Space or Enter | Choose, or try again |
 
-Add `--stress` for a full horde of 500, a hero who can't die, and a frame rate display.
+Add `--stress` for a full horde of 500, a hero who can't die, and a frame rate display. Nothing from such a
+run is saved.
 
 Planned work is in [TODO.md](TODO.md).

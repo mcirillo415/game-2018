@@ -165,6 +165,20 @@ public final class Ui {
 		shadowedText(g, text, centerX - width / 2, y, color);
 	}
 
+	/** A game's name in big golden letters with a dark edge, for its start screen. */
+	public static void gameTitle(Graphics2D g, String title, int centerX, int y) {
+		Font previous = g.getFont();
+		g.setFont(TITLE);
+		int x = centerX - g.getFontMetrics().stringWidth(title) / 2;
+		g.setColor(new Color(20, 24, 48));
+		for (int dx = -3; dx <= 3; dx++)
+			for (int dy = -3; dy <= 3; dy++)
+				g.drawString(title, x + dx, y + dy + 2);
+		g.setPaint(new GradientPaint(0, y - 34, new Color(255, 236, 140), 0, y, new Color(255, 170, 50)));
+		g.drawString(title, x, y);
+		g.setFont(previous);
+	}
+
 	public static List<String> wrap(Graphics2D g, String text, int maxWidth) {
 		FontMetrics metrics = g.getFontMetrics();
 		List<String> lines = new ArrayList<String>();
@@ -200,7 +214,8 @@ public final class Ui {
 
 	/**
 	 * A selectable list with a highlight bar on the chosen row. Lists longer than the box scroll to
-	 * keep the selection visible, with arrows showing there is more above or below.
+	 * keep the selection visible, with arrows showing there is more above or below. The part of an
+	 * item after a tab goes at the right edge.
 	 */
 	public static void menuList(Graphics2D g, List<String> items, int selected, int x, int y, int w, int h,
 			int rowHeight) {
@@ -219,7 +234,11 @@ public final class Ui {
 				g.setColor(ACCENT);
 				g.drawString("▶", x + 5, rowY + textOffset);
 			}
-			shadowedText(g, items.get(index), x + 22, rowY + textOffset, index == selected ? Color.WHITE : TEXT);
+			Color color = index == selected ? Color.WHITE : TEXT;
+			String[] parts = items.get(index).split("\t", 2);
+			shadowedText(g, parts[0], x + 22, rowY + textOffset, color);
+			if (parts.length > 1)
+				shadowedText(g, parts[1], x + w - metrics.stringWidth(parts[1]) - 10, rowY + textOffset, color);
 		}
 		g.setColor(TEXT_DIM);
 		if (first > 0)

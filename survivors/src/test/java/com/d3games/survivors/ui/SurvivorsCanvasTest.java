@@ -14,17 +14,31 @@ import java.awt.event.KeyListener;
 import java.awt.image.BufferedImage;
 
 import org.junit.AfterClass;
+import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.d3games.survivors.progress.Profile;
+import com.d3games.survivors.world.PermanentUpgrade;
 import com.d3games.survivors.world.Upgrade;
 import com.d3games.survivors.world.World;
 import com.d3games.survivors.world.WorldTestAccess;
+import com.d3games.toolkit.save.SaveFile;
+import com.d3games.toolkit.settings.Settings;
 import com.d3games.toolkit.sound.SoundPlayer;
 
 public class SurvivorsCanvasTest {
-	private final SurvivorsCanvas canvas = new SurvivorsCanvas(false);
+	private final SaveFile file = SaveFile.inMemory();
+	private final Profile profile = new Profile(file);
+	private final SurvivorsCanvas canvas = new SurvivorsCanvas(false, profile, new Settings(file));
 	private long now = 1_700_000_000_000L;
+
+	@Before
+	public void play() {
+		assertTrue(canvas.isAtStart());
+		tap(KeyEvent.VK_SPACE);
+		assertFalse(canvas.isAtStart());
+	}
 
 	@BeforeClass
 	public static void mute() {
@@ -168,6 +182,83 @@ public class SurvivorsCanvasTest {
 		assertFalse(canvas.isPaused());
 		tap(KeyEvent.VK_SPACE);
 		assertNotSame(first, canvas.getWorld());
+	}
+
+	@Test
+	public void aRunIsPutOnRecordOnceWhenItEnds() {
+		WorldTestAccess.win(canvas.getWorld());
+		int coins = canvas.getWorld().getCoins();
+		assertTrue(coins > 0);
+		frames(20);
+		draw();
+		assertEquals(coins, profile.getCoins());
+		tap(KeyEvent.VK_ESCAPE);
+		assertTrue(canvas.isAtStart());
+		assertEquals(coins, profile.getCoins());
+		assertEquals(1, profile.getWins());
+		draw();
+	}
+
+	@Test
+	public void endingARunFromThePauseMenuKeepsItsTimeAndCoins() {
+		for (int i = 0; i < 800; i++) {
+			canvas.getWorld().getHero().heal();
+			frames(1);
+			if (canvas.getUpgradeMenu() != null)
+				tap(KeyEvent.VK_SPACE);
+		}
+		int coins = canvas.getWorld().getCoins();
+		assertTrue(coins > 0);
+		tap(KeyEvent.VK_P);
+		draw();
+		tap(KeyEvent.VK_UP);
+		tap(KeyEvent.VK_SPACE);
+		assertTrue(canvas.isAtStart());
+		assertEquals(coins, profile.getCoins());
+		assertTrue(profile.getLongestRun() > 10);
+	}
+
+	@Test
+	public void escapeLeavesSettingsBeforeItLeavesThePauseMenu() {
+		tap(KeyEvent.VK_ESCAPE);
+		tap(KeyEvent.VK_DOWN);
+		tap(KeyEvent.VK_SPACE);
+		draw();
+		tap(KeyEvent.VK_ESCAPE);
+		assertTrue(canvas.isPaused());
+		tap(KeyEvent.VK_ESCAPE);
+		assertFalse(canvas.isPaused());
+	}
+
+	@Test
+	public void losingFocusLeavesAnOpenMenuAlone() {
+		tap(KeyEvent.VK_P);
+		tap(KeyEvent.VK_DOWN);
+		tap(KeyEvent.VK_SPACE);
+		canvas.onFocusLost();
+		assertEquals("Settings", canvas.getMenuScreen().getMenu().getTitle());
+	}
+
+	@Test
+	public void upgradesBoughtOnTheStartScreenCountInTheNextRun() {
+		profile.recordRun(1, false, PermanentUpgrade.STRENGTH.getPrice(0));
+		tap(KeyEvent.VK_P);
+		tap(KeyEvent.VK_UP);
+		tap(KeyEvent.VK_SPACE);
+		tap(KeyEvent.VK_DOWN);
+		tap(KeyEvent.VK_SPACE);
+		tap(KeyEvent.VK_DOWN);
+		tap(KeyEvent.VK_DOWN); // health, after strength and attack speed
+		tap(KeyEvent.VK_SPACE);
+		assertEquals(1, profile.getLevel(PermanentUpgrade.HEALTH));
+		draw();
+		tap(KeyEvent.VK_SPACE);
+		assertEquals("Not enough coins", canvas.getMenuScreen().getMessage());
+		draw();
+		tap(KeyEvent.VK_ESCAPE);
+		tap(KeyEvent.VK_UP);
+		tap(KeyEvent.VK_SPACE);
+		assertTrue(canvas.getWorld().getHero().getMaxHealth() > 100);
 	}
 
 	@Test

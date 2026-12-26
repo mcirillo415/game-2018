@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
+import com.d3games.survivors.progress.Profile;
 import com.d3games.survivors.world.Body;
 import com.d3games.survivors.world.Blade;
 import com.d3games.survivors.world.Boss;
@@ -33,9 +34,13 @@ import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.loop.FixedTimestep;
 import com.d3games.toolkit.menu.Menu;
 import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.settings.Settings;
+import com.d3games.toolkit.settings.SettingsMenu;
 import com.d3games.toolkit.sound.SoundPlayer;
 import com.d3games.toolkit.sprite.SpriteScaler;
 import com.d3games.toolkit.ui.GameCanvas;
+import com.d3games.toolkit.ui.GameWindow;
+import com.d3games.toolkit.ui.MenuScreen;
 import com.d3games.toolkit.ui.Ui;
 
 /** Runs the world from the player's keys and draws it, with the hero always in the middle. */
@@ -52,6 +57,8 @@ public class SurvivorsCanvas extends GameCanvas {
 	private static final int BOSS_WARNING_SECONDS = 3;
 
 	private final boolean stress;
+	private final Profile profile;
+	private final Settings settings;
 	private final KeyBindings<SurvivorsAction> keys = KeyBindings.load(SurvivorsAction.values(), null);
 	private final HeldKeys<SurvivorsAction> held = new HeldKeys<>(keys);
 	private final FixedTimestep timestep = new FixedTimestep(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME);
@@ -59,7 +66,12 @@ public class SurvivorsCanvas extends GameCanvas {
 	private World world;
 	/** Until when, in seconds survived, to warn that a boss is coming. */
 	private double bossWarningEnd;
-	private boolean paused;
+	/** The start screen's menu, or null during a run. */
+	private MenuScreen startMenu;
+	/** The pause menu, or null while not paused. */
+	private MenuScreen pauseMenu;
+	/** What to say about the coins and records of the run that just ended, or null before it does. */
+	private String runResult;
 	/** The upgrades on offer, or null while playing. */
 	private Menu upgradeMenu;
 
@@ -68,10 +80,14 @@ public class SurvivorsCanvas extends GameCanvas {
 	private long secondStartMillis;
 
 	/** @param stress keep a full horde and an undying hero, and show the frame rate */
-	public SurvivorsCanvas(boolean stress) {
+	public SurvivorsCanvas(boolean stress, Profile profile, Settings settings) {
 		super(WIDTH, HEIGHT);
 		this.stress = stress;
+		this.profile = profile;
+		this.settings = settings;
 		startRun();
+		if (!stress)
+			openStartMenu();
 		addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyPressed(KeyEvent e) {
@@ -86,9 +102,55 @@ public class SurvivorsCanvas extends GameCanvas {
 		});
 	}
 
+	private void openStartMenu() {
+		pauseMenu = null;
+		upgradeMenu = null;
+		Menu menu = new Menu("");
+		menu.add("Play", () -> {
+			startRun();
+			return MenuResult.none();
+		});
+		menu.add("Upgrades", new UpgradeShopMenu(profile));
+		menu.add("Settings", new SettingsMenu(settings));
+		menu.add("Quit", GameWindow::quit);
+		startMenu = new MenuScreen(menu, SurvivorsSound.MENU_MOVE);
+	}
+
+	private void openPauseMenu() {
+		Menu menu = new Menu("Paused at " + clock(world.getSecondsSurvived()));
+		menu.add("Continue", () -> {
+			resume();
+			return MenuResult.none();
+		});
+		menu.add("Settings", new SettingsMenu(settings));
+		menu.add("End this run\t+" + world.getCoins() + " coins", () -> {
+			finishRun();
+			openStartMenu();
+			return MenuResult.none();
+		});
+		pauseMenu = new MenuScreen(menu, SurvivorsSound.MENU_MOVE);
+	}
+
+	private void resume() {
+		pauseMenu = null;
+		timestep.reset();
+	}
+
+	/** Puts the run's time and coins on record, once. */
+	private void finishRun() {
+		if (runResult != null)
+			return;
+		boolean record = profile.recordRun(world.getSecondsSurvived(), world.isWon(), world.getCoins());
+		runResult = "+" + world.getCoins() + " coins"
+				+ (!record ? "" : world.isWon() ? ", and your fastest win!" : ", and your longest run!");
+	}
+
 	private void startRun() {
+		startMenu = null;
+		pauseMenu = null;
+		runResult = null;
 		bossWarningEnd = 0;
-		world = new World(new Random(), this::react);
+		world = new World(new Random(), this::react, profile.getUpgrades());
 		upgradeMenu = null;
 		timestep.reset();
 	}
@@ -100,14 +162,47 @@ public class SurvivorsCanvas extends GameCanvas {
 	}
 
 	private void act(SurvivorsAction action) {
-		if (action == SurvivorsAction.PAUSE && !world.isOver())
-			setPaused(!paused);
-		else if (action == SurvivorsAction.CONFIRM && paused)
-			setPaused(false);
-		else if (action == SurvivorsAction.CONFIRM && world.isOver())
-			startRun();
-		else if (upgradeMenu != null && !paused)
+		if (startMenu != null) {
+			useMenuScreen(startMenu, action);
+		} else if (pauseMenu != null) {
+			if (!useMenuScreen(pauseMenu, action))
+				resume();
+		} else if (world.isOver()) {
+			finishRun();
+			if (action == SurvivorsAction.CONFIRM)
+				startRun();
+			else if (action == SurvivorsAction.PAUSE)
+				openStartMenu();
+		} else if (action == SurvivorsAction.PAUSE) {
+			openPauseMenu();
+		} else if (upgradeMenu != null) {
 			useUpgradeMenu(action);
+		}
+	}
+
+	/** False if the player wants to leave the menu altogether. */
+	private static boolean useMenuScreen(MenuScreen menu, SurvivorsAction action) {
+		if (action == null)
+			return true;
+		switch (action) {
+		case MOVE_UP:
+			menu.up();
+			return true;
+		case MOVE_DOWN:
+			menu.down();
+			return true;
+		case MOVE_LEFT:
+			menu.left();
+			return true;
+		case MOVE_RIGHT:
+			menu.right();
+			return true;
+		case CONFIRM:
+			menu.confirm();
+			return true;
+		default:
+			return menu.back();
+		}
 	}
 
 	private void useUpgradeMenu(SurvivorsAction action) {
@@ -139,21 +234,16 @@ public class SurvivorsCanvas extends GameCanvas {
 				: upgrade.getTitle() + " " + (picks + 1);
 	}
 
-	private void setPaused(boolean paused) {
-		this.paused = paused;
-		timestep.reset();
-	}
-
 	@Override
 	protected void onFocusLost() {
 		held.releaseAll();
-		if (!world.isOver() && !stress)
-			setPaused(true);
+		if (startMenu == null && pauseMenu == null && !world.isOver() && !stress)
+			openPauseMenu();
 	}
 
 	@Override
 	protected void tick(long now) {
-		if (paused || upgradeMenu != null)
+		if (startMenu != null || pauseMenu != null || upgradeMenu != null)
 			return;
 		for (int i = timestep.advance(now); i > 0; i--) {
 			if (stress) {
@@ -170,6 +260,8 @@ public class SurvivorsCanvas extends GameCanvas {
 				return;
 			}
 		}
+		if (world.isOver())
+			finishRun();
 	}
 
 	private int direction(SurvivorsAction back, SurvivorsAction forward) {
@@ -185,16 +277,29 @@ public class SurvivorsCanvas extends GameCanvas {
 	}
 
 	boolean isPaused() {
-		return paused;
+		return pauseMenu != null;
+	}
+
+	/** The start or pause menu, or null if neither is open. */
+	MenuScreen getMenuScreen() {
+		return startMenu != null ? startMenu : pauseMenu;
+	}
+
+	boolean isAtStart() {
+		return startMenu != null;
 	}
 
 	// ---------------------------------------------------------------- drawing
 
 	@Override
 	protected void render(Graphics2D g, long now) {
+		if (startMenu != null) {
+			paintStartScreen(g, now);
+			return;
+		}
 		Hero hero = world.getHero();
 		// Blending between steps keeps movement smooth. A stopped world has nothing to blend towards.
-		double progress = paused || upgradeMenu != null || world.isOver() ? 1 : timestep.getStepProgress();
+		double progress = pauseMenu != null || upgradeMenu != null || world.isOver() ? 1 : timestep.getStepProgress();
 		double left = hero.getDrawX(progress) - WIDTH / 2;
 		double top = hero.getDrawY(progress) - HEIGHT / 2;
 
@@ -204,16 +309,40 @@ public class SurvivorsCanvas extends GameCanvas {
 		paintHud(g);
 		if (world.isWon())
 			paintBanner(g, "YOU WIN!", new Color(110, 230, 120),
-					"The horde is beaten in " + clock() + ", with " + world.getKills() + " down", "to play again");
+					"The horde is beaten in " + clock(world.getSecondsSurvived()) + ", with " + world.getKills() + " down", "to play again");
 		else if (!hero.isAlive())
 			paintBanner(g, "GAME OVER", new Color(240, 80, 70),
-					"You lasted " + clock() + ", reached level " + world.getLevel() + " and beat " + world.getKills(), "to try again");
-		else if (paused)
-			paintBanner(g, "PAUSED", Ui.ACCENT, clock() + " so far", "to continue");
+					"You lasted " + clock(world.getSecondsSurvived()) + ", reached level " + world.getLevel() + " and beat " + world.getKills(), "to try again");
+		else if (pauseMenu != null)
+			paintPauseMenu(g);
 		else if (upgradeMenu != null)
 			paintUpgradeMenu(g);
 		if (stress)
 			paintFrameRate(g, now);
+	}
+
+	/** The hero over drifting ground, with the records above and the menu below. */
+	private void paintStartScreen(Graphics2D g, long now) {
+		paintGround(g, now % 1_000_000 * 0.02, 0);
+		dimScene(g);
+		Ui.gameTitle(g, GAME_TITLE, WIDTH / 2, 110);
+		g.setFont(Ui.HEADING);
+		Ui.centeredText(g, profile.getLongestRun() == 0 ? "Outlast the horde" : "Best time " + clock(profile.getLongestRun())
+				+ (profile.getWins() == 0 ? "" : "    Fastest win " + clock(profile.getFastestWin())
+						+ "    Wins " + profile.getWins()), WIDTH / 2, 150, Ui.TEXT);
+		int y = 190 + (int) Math.round(2 * Math.sin(now / 300.0));
+		Ui.groundShadow(g, WIDTH / 2, 206, 24, 8);
+		sprites.drawCentered(g, Art.HERO, WIDTH / 2, y);
+		Ui.hudPlate(g, profile.getCoins() + " coins", WIDTH - 12, 12, Ui.ACCENT, true);
+		startMenu.paint(g, WIDTH / 2, 230, 360);
+		g.setFont(Ui.BODY);
+		Ui.centeredText(g, "Arrow keys to look, " + keys.keyName(SurvivorsAction.CONFIRM) + " to choose, "
+				+ keys.keyName(SurvivorsAction.PAUSE) + " to go back", WIDTH / 2, HEIGHT - 20, Ui.TEXT_DIM);
+	}
+
+	private void paintPauseMenu(Graphics2D g) {
+		dimScene(g);
+		pauseMenu.paint(g, WIDTH / 2, 220, 320);
 	}
 
 	private void paintGround(Graphics2D g, double left, double top) {
@@ -363,7 +492,7 @@ public class SurvivorsCanvas extends GameCanvas {
 	private void paintHud(Graphics2D g) {
 		paintBossBar(g);
 		Ui.bar(g, 4, 4, WIDTH - 8, 10, world.getExperience() / (double) world.getExperienceNeeded(), Ui.EXP_BAR);
-		int clockWidth = Ui.hudPlate(g, clock(), 12, 20, Ui.TEXT, false);
+		int clockWidth = Ui.hudPlate(g, clock(world.getSecondsSurvived()), 12, 20, Ui.TEXT, false);
 		Ui.hudPlate(g, "Level " + world.getLevel(), 20 + clockWidth, 20, Ui.TEXT, false);
 		Ui.hudPlate(g, "Beaten: " + world.getKills(), WIDTH - 12, 20, Ui.ACCENT, true);
 		int weaponX = 12;
@@ -380,15 +509,17 @@ public class SurvivorsCanvas extends GameCanvas {
 	private void paintBanner(Graphics2D g, String title, Color color, String text, String confirmText) {
 		dimScene(g);
 		int w = 340;
-		int h = 140;
+		int h = 164;
 		int y = (HEIGHT - h) / 2;
 		Ui.panel(g, (WIDTH - w) / 2, y, w, h);
 		g.setFont(Ui.TITLE.deriveFont(30f));
 		Ui.centeredText(g, title, WIDTH / 2, y + 52, color);
 		g.setFont(Ui.BODY);
 		Ui.centeredText(g, text, WIDTH / 2, y + 84, Ui.TEXT);
-		Ui.centeredText(g, "Press " + keys.keyName(SurvivorsAction.CONFIRM) + " " + confirmText, WIDTH / 2, y + 114,
-				Ui.TEXT_DIM);
+		if (runResult != null)
+			Ui.centeredText(g, runResult, WIDTH / 2, y + 108, Ui.ACCENT);
+		Ui.centeredText(g, keys.keyName(SurvivorsAction.CONFIRM) + " " + confirmText + ", "
+				+ keys.keyName(SurvivorsAction.PAUSE) + " for the menu", WIDTH / 2, y + 138, Ui.TEXT_DIM);
 	}
 
 	private void paintUpgradeMenu(Graphics2D g) {
@@ -428,8 +559,8 @@ public class SurvivorsCanvas extends GameCanvas {
 				Ui.TEXT, false);
 	}
 
-	private String clock() {
-		int seconds = (int) world.getSecondsSurvived();
+	private static String clock(double time) {
+		int seconds = (int) time;
 		return String.format("%d:%02d", seconds / 60, seconds % 60);
 	}
 }

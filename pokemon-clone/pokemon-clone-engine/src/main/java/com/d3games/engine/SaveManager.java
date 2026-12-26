@@ -36,6 +36,9 @@ public class SaveManager {
 	private SaveManager() {
 	}
 
+	/** The game's one save, in the folder it is started from. */
+	public static final File SAVE_FILE = new File("save.txt");
+
 	public static SaveManager getInstance() {
 		if (instance == null)
 			instance = new SaveManager();

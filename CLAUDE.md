@@ -22,6 +22,9 @@ Dependencies go one way: `pokemon-clone-core` -> `pokemon-clone-ui` -> `pokemon-
 Another game gets its own top-level module that depends on `game-toolkit`, never on a `pokemon-clone` module.
 
 - `game-toolkit`: pieces with no knowledge of this game: menus, key bindings and held keys, sound, sprites, `Ui` drawing helpers, `SpriteScaler` for many moving sprites, and `GameCanvas` (the scaled window, with a frame per screen refresh). `FixedTimestep` is for games that need even update steps; this one doesn't use it
+  - Start and pause menus: build a `Menu`, run it with a `MenuScreen`, and add a `SettingsMenu` to it. Items can override `adjust()` (left/right changes a value) and `getDescription()`; text after a tab in a label goes to the right edge
+  - `Settings` holds what both games let the player set (volume, full screen), and applies and saves each change. `GameWindow` does the full-screen switch
+  - `SaveFile` keeps named values in `~/.d3games/<game>.properties`. Tests use `SaveFile.inMemory()`, never the real file
 - `pokemon-clone-engine`: the rules: maps, battles, items, saving, and the game's menus. No drawing
 - `pokemon-clone-ui`: `GameScreen` only paints; `GameController` handles keys and owns the session (mode, menu, battle, message). Also `TileArt`, `ImageResources`, `EnemyType`, `TrainerType`, `WildArea` and the map editor
 - `pokemon-clone-core`: `Main` and the room files
@@ -33,6 +36,8 @@ Another game gets its own top-level module that depends on `game-toolkit`, never
 - Build only this game with `mvn -pl survivors -am package`. Run its jar with `--stress` to check the speed with 500 enemies
 - `world` package: the rules, with no drawing, keys or sound. `World.update()` runs in even steps (`FixedTimestep`, 60 a second) and reports `WorldEvent`s
 - `ui` package: `SurvivorsCanvas` turns keys into a direction, steps the world and draws it. `Art` draws the placeholder pictures in code
+- `progress` package: `Profile` keeps records, coins and bought upgrades in the `SaveFile`. `SurvivorsCanvas.finishRun()` records a run once, when it ends
+- To add a permanent upgrade, add an entry to `PermanentUpgrade`; the shop (`UpgradeShopMenu`) lists it by itself. It is saved by its enum name, so renaming one loses what players bought. What a run earns is in `World.getCoins()`
 - `SpatialGrid` finds nearby enemies. Rebuild it after moving them, and check distances yourself
 - Balancing numbers are constants in `World`, `Hero`, `Charger` and `Boss`, each enemy's in `EnemyKind`, each weapon's in its own class, and the other effects in `Upgrade`
 - To add an enemy, add an entry to `EnemyKind` and a picture in `Art.enemies()`. For one that does more than walk at the hero, extend `Enemy` (see `Charger`) and create it in `Enemy.create()`
@@ -48,7 +53,8 @@ Another game gets its own top-level module that depends on `game-toolkit`, never
 
 - `GameManager` is a singleton holding all session state. Tests call `reset()` before and after
 - Game code asks the UI for things through `GameManager.triggerBattle()`, `triggerMenu()` and `triggerMessage()`. `GameController` picks them up after a step or an interaction
-- `MenuItem.trigger()` returns a `MenuResult`: open a menu, show a message, close, or nothing
+- `MenuItem.trigger()` returns a `MenuResult`: open a menu, show a message, go back, close, or nothing
+- The start menu is made in `GameController.createStartMenu()`. `GameGUI` adds Settings to the main menu, as the engine doesn't know the settings
 - `GameScreen` is a `GameCanvas`, which each frame calls `GameController.tick()`, which finishes slides and keeps the player walking while a key is held
 - Everything is drawn on a fixed logical canvas that is scaled to the window. The map view is 9x7 tiles, centered on the player
 - Blocked moves throw `InvalidMoveException`. A message other than "Invalid Move" is shown to the player

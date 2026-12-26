@@ -2,12 +2,15 @@ package com.d3games.gameui;
 
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.LongConsumer;
 
 import com.d3games.engine.GameManager;
 import com.d3games.engine.InvalidMoveException;
+import com.d3games.engine.SaveManager;
 import com.d3games.engine.battle.Battle;
 import com.d3games.engine.battle.BattleState;
 import com.d3games.engine.battle.Combatant;
@@ -35,7 +38,11 @@ import com.d3games.toolkit.input.HeldKeys;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.menu.Menu;
 import com.d3games.toolkit.menu.MenuResult;
+import com.d3games.toolkit.settings.Settings;
+import com.d3games.toolkit.settings.SettingsMenu;
 import com.d3games.toolkit.sound.SoundPlayer;
+import com.d3games.toolkit.ui.GameWindow;
+import com.d3games.toolkit.ui.MenuScreen;
 
 public class GameController extends KeyAdapter {
 	private final Runnable onChange;
@@ -50,6 +57,7 @@ public class GameController extends KeyAdapter {
 	private String message;
 	private boolean returnToBattle;
 	private GameMode gameMode;
+	private final MenuScreen startMenu;
 	private long lastMoveAtMillis;
 	private long enemyHitAtMillis;
 	private long playerHitAtMillis;
@@ -79,17 +87,43 @@ public class GameController extends KeyAdapter {
 	private Direction heldDirection;
 	private Direction blockedDirection;
 
-	public GameController(Runnable onChange) {
-		this(onChange, false);
-	}
-
-	public GameController(Runnable onChange, boolean skipTitleScreen) {
+	/** @param saveFile what Continue on the start menu loads; it is only offered if there is one */
+	public GameController(Runnable onChange, boolean skipTitleScreen, Settings settings, File saveFile) {
 		this.onChange = onChange;
 		GameManager gameManager = GameManager.getInstance();
 		player = gameManager.getPlayer();
 		battle = gameManager.getBattle();
 		activeMenu = gameManager.getActiveMenu();
 		gameMode = skipTitleScreen ? GameMode.WORLD_MAP : GameMode.TITLE;
+		startMenu = new MenuScreen(createStartMenu(settings, saveFile), SoundEffect.MENU_MOVE);
+	}
+
+	private Menu createStartMenu(Settings settings, File saveFile) {
+		Menu menu = new Menu("");
+		if (saveFile.exists())
+			menu.add("Continue", () -> continueFrom(saveFile));
+		menu.add("New game", () -> {
+			gameMode = GameMode.WORLD_MAP;
+			return MenuResult.none();
+		});
+		menu.add("Settings", new SettingsMenu(settings));
+		menu.add("Quit", GameWindow::quit);
+		return menu;
+	}
+
+	private MenuResult continueFrom(File saveFile) {
+		try {
+			SaveManager.getInstance().load(saveFile);
+			gameMode = GameMode.WORLD_MAP;
+			return MenuResult.none();
+		} catch (IOException | RuntimeException ex) { // a damaged save fails in any number of ways
+			ex.printStackTrace();
+			return MenuResult.message("Failed to load the game.");
+		}
+	}
+
+	public MenuScreen getStartMenu() {
+		return startMenu;
 	}
 
 	public KeyBindings<GameAction> getKeyBindings() {
@@ -160,10 +194,8 @@ public class GameController extends KeyAdapter {
 		int enemyHpBefore = trackingBattleHp ? battle.getEnemy().getHealth() : 0;
 
 		try {
-			if (gameMode == GameMode.TITLE) {
-				if (action == GameAction.CONFIRM)
-					gameMode = GameMode.WORLD_MAP;
-			}
+			if (gameMode == GameMode.TITLE)
+				useStartMenu(action);
 			else if (gameMode == GameMode.WORLD_MAP) {
 				Direction moveDirection = toDirection(action);
 				if (moveDirection != null) {
@@ -207,12 +239,18 @@ public class GameController extends KeyAdapter {
 					if (activeMenu.down())
 						SoundPlayer.play(SoundEffect.MENU_MOVE);
 				}
-				else if (action == GameAction.MOVE_RIGHT)
-					handleMenuResult(activeMenu.accessSelected());
+				else if (action == GameAction.MOVE_RIGHT) {
+					if (activeMenu.adjust(1))
+						SoundPlayer.play(SoundEffect.MENU_MOVE);
+					else
+						handleMenuResult(activeMenu.accessSelected());
+				}
 				else if (action == GameAction.CONFIRM)
 					handleMenuResult(activeMenu.triggerSelected());
 				else if (action == GameAction.MOVE_LEFT) {
-					if (activeMenu instanceof ComboConfirmMenu)
+					if (activeMenu.adjust(-1))
+						SoundPlayer.play(SoundEffect.MENU_MOVE);
+					else if (activeMenu instanceof ComboConfirmMenu)
 						setActiveMenu(activeMenu.back());
 					else if (activeMenu instanceof ComboMenu && ((ComboMenu) activeMenu).undo())
 						SoundPlayer.play(SoundEffect.MENU_MOVE);
@@ -255,9 +293,26 @@ public class GameController extends KeyAdapter {
 		onChange.run();
 	}
 
+	private void useStartMenu(GameAction action) {
+		if (action == GameAction.MOVE_UP)
+			startMenu.up();
+		else if (action == GameAction.MOVE_DOWN)
+			startMenu.down();
+		else if (action == GameAction.MOVE_LEFT)
+			startMenu.left();
+		else if (action == GameAction.MOVE_RIGHT)
+			startMenu.right();
+		else if (action == GameAction.CONFIRM)
+			startMenu.confirm();
+		else if (action == GameAction.MENU)
+			startMenu.back();
+	}
+
 	/** Shows whatever choosing a menu item led to: the menu it opened, or its message. */
 	private void handleMenuResult(MenuResult result) {
-		if (result.getMenu() != null)
+		if (result.isBack())
+			setActiveMenu(activeMenu.back());
+		else if (result.getMenu() != null)
 			openMenu(result.getMenu());
 		else if (result.getMessage() != null)
 			showMenuMessage(result.getMessage());

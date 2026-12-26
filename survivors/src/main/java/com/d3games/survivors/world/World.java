@@ -51,6 +51,11 @@ public class World {
 	/** Past this many gems, new ones are added to the value of one already lying there. */
 	static final int MAX_GEMS = 300;
 	private static final int CHOICES_PER_LEVEL = 3;
+
+	/** Coins go by time and bosses, not by enemies beaten, so that a bigger horde isn't worth more. */
+	static final int SECONDS_PER_COIN = 6;
+	static final int COINS_PER_BOSS = 20;
+	static final int COINS_FOR_WINNING = 100;
 	/** With more weapons to find than this, each run ends up with a different set. */
 	public static final int MAX_WEAPONS = 4;
 	private static final int FIRST_LEVEL_EXPERIENCE = 5;
@@ -76,6 +81,7 @@ public class World {
 	private double secondsToNextPickup = MIN_SECONDS_PER_PICKUP;
 	private int treasuresToOpen;
 	private boolean openingTreasure;
+	private int bossesBeaten;
 	private boolean won;
 	private int kills;
 	private int level = 1;
@@ -84,6 +90,12 @@ public class World {
 
 	public World(Random random, Consumer<WorldEvent> listener) {
 		this(random, listener, Upgrade.BOLTS);
+	}
+
+	/** @param bought the level of each permanent upgrade the hero starts with */
+	public World(Random random, Consumer<WorldEvent> listener, Map<PermanentUpgrade, Integer> bought) {
+		this(random, listener);
+		bought.forEach((upgrade, level) -> upgrade.apply(hero, level));
 	}
 
 	World(Random random, Consumer<WorldEvent> listener, Upgrade firstWeapon) {
@@ -286,6 +298,7 @@ public class World {
 	}
 
 	private void beatBoss(Boss boss) {
+		bossesBeaten++;
 		if (boss.isLast()) {
 			won = true;
 			report(WorldEvent.WON);
@@ -438,6 +451,13 @@ public class World {
 			weapons.get(upgrade).levelUp();
 		else
 			weapons.put(upgrade, upgrade.createWeapon());
+	}
+
+	/** What the run has earned so far, to spend on permanent upgrades. */
+	public int getCoins() {
+		double coins = Math.floor(secondsSurvived / SECONDS_PER_COIN) + bossesBeaten * COINS_PER_BOSS
+				+ (won ? COINS_FOR_WINNING : 0);
+		return (int) Math.round(coins * hero.getCoinShare());
 	}
 
 	/** True while the world waits for the player to pick an upgrade. */

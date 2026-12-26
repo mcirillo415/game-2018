@@ -1,9 +1,10 @@
 package com.d3games.toolkit.menu;
 
-/** What choosing a menu item led to: a menu to show, a message to show, closing the menu, or nothing. */
+/** What choosing a menu item led to: a menu to show, a message to show, going back, closing the menu, or nothing. */
 public final class MenuResult {
 	private static final MenuResult NONE = new MenuResult(null, null);
 	private static final MenuResult CLOSE = new MenuResult(null, null);
+	private static final MenuResult BACK = new MenuResult(null, null);
 
 	private final Menu menu;
 	private final String message;
@@ -29,6 +30,15 @@ public final class MenuResult {
 	/** Leave the menu altogether, e.g. for an "Exit" item. */
 	public static MenuResult close() {
 		return CLOSE;
+	}
+
+	/** Return to the menu this one was opened from. */
+	public static MenuResult back() {
+		return BACK;
+	}
+
+	public boolean isBack() {
+		return this == BACK;
 	}
 
 	public boolean isClose() {
