@@ -9,6 +9,9 @@ import com.d3games.toolkit.sound.Sound;
 
 public enum SurvivorsSound implements Sound {
 	SHOT(new Note(700, 20)),
+	THROW(new Note(420, 25), new Note(520, 25)),
+	EXPLOSION(new Note(110, 50), new Note(75, 90)),
+	SWING(new Note(320, 20), new Note(250, 30)),
 	KILL(new Note(220, 30), new Note(140, 40)),
 	GEM(new Note(988, 25), new Note(1319, 35)),
 	LEVEL_UP(new Note(523, 70), new Note(659, 70), new Note(784, 70), new Note(1047, 120)),
@@ -29,8 +32,15 @@ public enum SurvivorsSound implements Sound {
 
 	static SurvivorsSound of(WorldEvent event) {
 		switch (event) {
-		case SHOT_FIRED:
+		case BOLT_SHOT:
 			return SHOT;
+		case SPEAR_THROWN:
+		case FIREBALL_THROWN:
+			return THROW;
+		case EXPLOSION:
+			return EXPLOSION;
+		case SWORD_SWUNG:
+			return SWING;
 		case ENEMY_KILLED:
 			return KILL;
 		case GEM_COLLECTED:

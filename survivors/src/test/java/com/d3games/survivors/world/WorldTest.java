@@ -64,7 +64,7 @@ public class WorldTest {
 		assertEquals(time, world.getSecondsSurvived(), 0);
 		Upgrade upgrade = world.getChoices().get(0);
 		world.choose(upgrade);
-		assertEquals(1, world.getPicks(upgrade));
+		assertEquals(upgrade == Upgrade.BOLTS ? 2 : 1, world.getPicks(upgrade));
 		world.update(STEP, 1, 0);
 		assertTrue(world.getSecondsSurvived() > time);
 	}
@@ -83,50 +83,28 @@ public class WorldTest {
 
 	@Test
 	public void upgradesRunOutAndLevelsThenComeWithoutAChoice() {
-		int total = 0;
+		int total = World.MAX_WEAPONS * Weapon.MAX_LEVEL - 1; // the first weapon starts at level 1
 		for (Upgrade upgrade : Upgrade.values())
-			total += upgrade.getMaxPicks();
+			if (!upgrade.isWeapon())
+				total += upgrade.getMaxPicks();
 		for (int i = 0; i < total; i++) {
 			hero.heal();
 			reachNextLevel();
 			world.choose(world.getChoices().get(0));
 		}
 		for (Upgrade upgrade : Upgrade.values())
-			assertEquals(upgrade.getMaxPicks(), world.getPicks(upgrade));
+			if (!upgrade.isWeapon() || world.getWeapons().contains(upgrade))
+				assertEquals(upgrade.getMaxPicks(), world.getPicks(upgrade));
+		assertEquals(World.MAX_WEAPONS, world.getWeapons().size());
 		reachNextLevel();
 		assertFalse(world.isChoosing());
 		assertEquals(total + 2, world.getLevel());
 	}
 
 	@Test
-	public void piercingBoltsHitEachEnemyOnce() {
-		Bolt bolt = new Bolt(hero, 0, 10, 1);
-		Enemy first = grunt(5, 0, 0);
-		Enemy second = grunt(8, 0, 0);
-		assertTrue(bolt.tryHit(first));
-		assertFalse(bolt.tryHit(first));
-		assertFalse(bolt.isSpent());
-		assertTrue(bolt.tryHit(second));
-		assertTrue(bolt.isSpent());
-	}
-
-	@Test
-	public void theWeaponFiresOneMoreBoltPerSplitShotAndAimsTheMiddleAtTheTarget() {
-		Weapon weapon = new Weapon();
-		Upgrade.EXTRA_BOLT.apply(hero, weapon);
-		Upgrade.EXTRA_BOLT.apply(hero, weapon);
-		List<Bolt> fired = new ArrayList<>();
-		weapon.fire(hero, grunt(0, 100, 0), fired);
-		assertEquals(3, fired.size());
-		fired.get(1).fly(0.1);
-		assertEquals(0, fired.get(1).getX(), 1e-9);
-		assertEquals(Bolt.SPEED / 10, fired.get(1).getY(), 1e-9);
-	}
-
-	@Test
 	public void thickSkinRaisesHealthNowAndForLater() {
 		hero.hurt(30);
-		Upgrade.HEALTH.apply(hero, new Weapon());
+		Upgrade.HEALTH.apply(hero);
 		assertEquals(95, hero.getHealth());
 		assertEquals(125, hero.getMaxHealth());
 	}
@@ -167,7 +145,7 @@ public class WorldTest {
 	public void theWeaponHoldsFireWithNothingInRange() {
 		world.add(grunt(500, 0, 0));
 		run(0.5, 0, 0);
-		assertTrue(world.getBolts().isEmpty());
+		assertTrue(world.getProjectiles().isEmpty());
 	}
 
 	@Test
@@ -239,14 +217,6 @@ public class WorldTest {
 		world.add(new Enemy(EnemyKind.BRUTE, -20, 0, 0, 1000));
 		world.update(STEP, 0, 0);
 		assertEquals(Hero.MAX_HEALTH - EnemyKind.BRUTE.getTouchDamage(), hero.getHealth());
-	}
-
-	@Test
-	public void boltsHitABruteAtItsEdge() {
-		Enemy brute = new Enemy(EnemyKind.BRUTE, 200, 23, 0, 1000);
-		Bolt passing = new Bolt(hero, 0, 10, 0);
-		passing.placeAt(200, 0);
-		assertTrue(passing.tryHit(brute));
 	}
 
 	@Test

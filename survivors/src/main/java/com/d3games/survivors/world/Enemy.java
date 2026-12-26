@@ -6,7 +6,7 @@ public class Enemy extends Body {
 
 	private final EnemyKind kind;
 	private final double speed;
-	private int health;
+	private double health;
 	private double flashSeconds;
 
 	Enemy(EnemyKind kind, double x, double y, double speed, int health) {
@@ -36,7 +36,7 @@ public class Enemy extends Body {
 		moveBy((hero.getX() - getX()) * step, (hero.getY() - getY()) * step);
 	}
 
-	void hit(int damage) {
+	void hit(double damage) {
 		health -= damage;
 		flashSeconds = FLASH_SECONDS;
 	}

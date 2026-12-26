@@ -24,6 +24,8 @@ final class Art {
 	private static final Map<EnemyKind, BufferedImage> HIT_ENEMIES = enemies(Color.WHITE);
 	private static final Map<EnemyKind, BufferedImage> ANGRY_ENEMIES = enemies(new Color(214, 40, 48));
 	static final BufferedImage BOLT = bolt();
+	static final BufferedImage FIREBALL = fireball();
+	static final BufferedImage BLADE = blade();
 	static final BufferedImage GEM = gem();
 	static final BufferedImage GROUND = ground();
 
@@ -99,6 +101,31 @@ final class Art {
 		g.fillOval(0, 0, 14, 14);
 		g.setColor(new Color(225, 245, 255));
 		g.fillOval(3, 3, 8, 8);
+		g.dispose();
+		return image;
+	}
+
+	private static BufferedImage fireball() {
+		BufferedImage image = new BufferedImage(22, 22, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = pen(image);
+		g.setColor(new Color(255, 120, 30, 120));
+		g.fillOval(0, 0, 22, 22);
+		g.setColor(new Color(255, 160, 50));
+		g.fillOval(4, 4, 14, 14);
+		g.setColor(new Color(255, 240, 180));
+		g.fillOval(7, 7, 8, 8);
+		g.dispose();
+		return image;
+	}
+
+	/** A four-pointed star, which looks right whichever way it is going. */
+	private static BufferedImage blade() {
+		BufferedImage image = new BufferedImage(22, 22, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = pen(image);
+		g.setColor(new Color(60, 68, 84));
+		g.fillPolygon(new int[] { 11, 14, 22, 14, 11, 8, 0, 8 }, new int[] { 0, 8, 11, 14, 22, 14, 11, 8 }, 8);
+		g.setColor(new Color(214, 224, 238));
+		g.fillPolygon(new int[] { 11, 13, 19, 13, 11, 9, 3, 9 }, new int[] { 3, 9, 11, 13, 19, 13, 11, 9 }, 8);
 		g.dispose();
 		return image;
 	}

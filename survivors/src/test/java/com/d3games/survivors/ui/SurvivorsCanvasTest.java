@@ -148,9 +148,10 @@ public class SurvivorsCanvasTest {
 		assertEquals(time, canvas.getWorld().getSecondsSurvived(), 0);
 		draw();
 		Upgrade second = canvas.getWorld().getChoices().get(1);
+		int before = canvas.getWorld().getPicks(second);
 		tap(KeyEvent.VK_DOWN);
 		tap(KeyEvent.VK_SPACE);
-		assertEquals(1, canvas.getWorld().getPicks(second));
+		assertEquals(before + 1, canvas.getWorld().getPicks(second));
 		assertNull(canvas.getUpgradeMenu());
 		frames(10);
 		assertTrue(canvas.getWorld().getSecondsSurvived() > time);

@@ -5,12 +5,13 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Random;
 import java.util.function.Consumer;
 
 /**
- * One run of the game: the hero, the horde, the shots in the air and the gems on the ground, on a
- * plain without edges.
+ * One run of the game: the hero and their weapons, the horde, what is flying through the air and the
+ * gems on the ground, on a plain without edges.
  * Knows nothing about drawing or keys. Call {@link #update} in even steps.
  */
 public class World {
@@ -35,6 +36,8 @@ public class World {
 	/** Past this many gems, new ones are added to the value of one already lying there. */
 	static final int MAX_GEMS = 300;
 	private static final int CHOICES_PER_LEVEL = 3;
+	/** With more weapons to find than this, each run ends up with a different set. */
+	public static final int MAX_WEAPONS = 4;
 	private static final int FIRST_LEVEL_EXPERIENCE = 5;
 	private static final int EXPERIENCE_GROWTH_PER_LEVEL = 3;
 
@@ -42,9 +45,10 @@ public class World {
 	private final Consumer<WorldEvent> listener;
 	private final Hero hero = new Hero();
 	private final List<Enemy> enemies = new ArrayList<>();
-	private final List<Bolt> bolts = new ArrayList<>();
+	private final List<Projectile> projectiles = new ArrayList<>();
+	private final List<Effect> effects = new ArrayList<>();
 	private final List<Gem> gems = new ArrayList<>();
-	private final Weapon weapon = new Weapon();
+	private final Map<Upgrade, Weapon> weapons = new EnumMap<>(Upgrade.class);
 	private final Map<Upgrade, Integer> picks = new EnumMap<>(Upgrade.class);
 	private final SpatialGrid<Enemy> grid = new SpatialGrid<>(48);
 
@@ -56,8 +60,13 @@ public class World {
 	private List<Upgrade> choices = Collections.emptyList();
 
 	public World(Random random, Consumer<WorldEvent> listener) {
+		this(random, listener, Upgrade.BOLTS);
+	}
+
+	World(Random random, Consumer<WorldEvent> listener, Upgrade firstWeapon) {
 		this.random = random;
 		this.listener = listener;
+		take(firstWeapon);
 	}
 
 	/**
@@ -72,8 +81,7 @@ public class World {
 		hero.walk(directionX, directionY, seconds);
 		spawnDueEnemies(seconds);
 		moveEnemies(seconds);
-		shoot(seconds);
-		moveBolts(seconds);
+		fight(seconds);
 		touchHero();
 		collectGems(seconds);
 	}
@@ -158,43 +166,79 @@ public class World {
 		enemy.moveBy((enemy.getX() - other.getX()) * push, (enemy.getY() - other.getY()) * push);
 	}
 
-	/** The weapon fires by itself at the nearest enemy in range. */
-	private void shoot(double seconds) {
-		if (!weapon.reload(seconds))
-			return;
-		Enemy target = nearestEnemy();
-		if (target == null || target.distanceTo(hero) > Weapon.RANGE)
-			return;
-		weapon.fire(hero, target, bolts);
-		listener.accept(WorldEvent.SHOT_FIRED);
-	}
-
-	private Enemy nearestEnemy() {
-		Enemy nearest = null;
-		for (Enemy enemy : enemies)
-			if (nearest == null || enemy.distanceTo(hero) < nearest.distanceTo(hero))
-				nearest = enemy;
-		return nearest;
-	}
-
-	private void moveBolts(double seconds) {
-		for (Bolt bolt : bolts) {
-			bolt.rememberPosition();
-			bolt.fly(seconds);
-			grid.forEachNear(bolt.getX(), bolt.getY(), bolt.getRadius() + EnemyKind.BIGGEST_RADIUS,
-					enemy -> hit(bolt, enemy));
-		}
-		bolts.removeIf(Bolt::isSpent);
+	private void fight(double seconds) {
+		effects.removeIf(effect -> !effect.update(seconds));
+		for (Weapon weapon : weapons.values())
+			weapon.update(this, seconds);
+		for (Projectile projectile : projectiles)
+			projectile.update(this, seconds);
+		projectiles.removeIf(Projectile::isSpent);
 		enemies.removeIf(enemy -> !enemy.isAlive());
 	}
 
-	private void hit(Bolt bolt, Enemy enemy) {
-		if (bolt.tryHit(enemy) && !enemy.isAlive()) {
-			kills++;
-			dropGem(enemy);
-			listener.accept(WorldEvent.ENEMY_KILLED);
+	// ---------------------------------------------------------------- what weapons can do
+
+	/** The enemy nearest to the hero, or null if none is within range. */
+	Enemy nearestEnemy(double range) {
+		Enemy nearest = null;
+		double nearestDistance = range;
+		for (Enemy enemy : enemies) {
+			double distance = enemy.distanceTo(hero);
+			if (enemy.isAlive() && distance <= nearestDistance) {
+				nearest = enemy;
+				nearestDistance = distance;
+			}
+		}
+		return nearest;
+	}
+
+	/** Visits every living enemy that a circle touches. */
+	void forEachEnemyWithin(double x, double y, double radius, Consumer<Enemy> visitor) {
+		grid.forEachNear(x, y, radius + EnemyKind.BIGGEST_RADIUS, enemy -> {
+			if (enemy.isAlive() && Math.hypot(enemy.getX() - x, enemy.getY() - y) < radius + enemy.getRadius())
+				visitor.accept(enemy);
+		});
+	}
+
+	void launch(Projectile projectile) {
+		projectiles.add(projectile);
+		switch (projectile.getKind()) {
+		case BOLT:
+			report(WorldEvent.BOLT_SHOT);
+			break;
+		case SPEAR:
+			report(WorldEvent.SPEAR_THROWN);
+			break;
+		case FIREBALL:
+			report(WorldEvent.FIREBALL_THROWN);
+			break;
 		}
 	}
+
+	void explode(double x, double y, double radius, double damage) {
+		forEachEnemyWithin(x, y, radius, enemy -> strike(enemy, damage));
+		show(Effect.blast(x, y, radius));
+		report(WorldEvent.EXPLOSION);
+	}
+
+	void strike(Enemy enemy, double damage) {
+		enemy.hit(damage);
+		if (!enemy.isAlive()) {
+			kills++;
+			dropGem(enemy);
+			report(WorldEvent.ENEMY_KILLED);
+		}
+	}
+
+	void show(Effect effect) {
+		effects.add(effect);
+	}
+
+	void report(WorldEvent event) {
+		listener.accept(event);
+	}
+
+	// ---------------------------------------------------------------- what happens to the hero
 
 	/** Of everything touching the hero, the one that hurts most counts. */
 	private void touchHero() {
@@ -244,20 +288,36 @@ public class World {
 	private List<Upgrade> pickChoices() {
 		List<Upgrade> available = new ArrayList<>();
 		for (Upgrade upgrade : Upgrade.values())
-			if (getPicks(upgrade) < upgrade.getMaxPicks())
+			if (getPicks(upgrade) < upgrade.getMaxPicks() && (!isNewWeapon(upgrade) || weapons.size() < MAX_WEAPONS))
 				available.add(upgrade);
 		Collections.shuffle(available, random);
+		if (weapons.size() == 1) // make sure a second weapon can be had early on
+			available.stream().filter(this::isNewWeapon).findFirst()
+					.ifPresent(weapon -> Collections.swap(available, 0, available.indexOf(weapon)));
 		return available.subList(0, Math.min(CHOICES_PER_LEVEL, available.size()));
+	}
+
+	private boolean isNewWeapon(Upgrade upgrade) {
+		return upgrade.isWeapon() && !weapons.containsKey(upgrade);
 	}
 
 	/** Takes one of the {@link #getChoices() choices} and lets the world move again, unless another level is due. */
 	public void choose(Upgrade upgrade) {
 		if (!choices.contains(upgrade))
 			throw new IllegalArgumentException(upgrade + " is not on offer");
-		picks.merge(upgrade, 1, Integer::sum);
-		upgrade.apply(hero, weapon);
+		take(upgrade);
 		choices = Collections.emptyList();
 		levelUpIfDue();
+	}
+
+	private void take(Upgrade upgrade) {
+		picks.merge(upgrade, 1, Integer::sum);
+		if (!upgrade.isWeapon())
+			upgrade.apply(hero);
+		else if (weapons.containsKey(upgrade))
+			weapons.get(upgrade).levelUp();
+		else
+			weapons.put(upgrade, upgrade.createWeapon());
 	}
 
 	/** True while the world waits for the player to pick an upgrade. */
@@ -290,8 +350,29 @@ public class World {
 		return Collections.unmodifiableList(enemies);
 	}
 
-	public List<Bolt> getBolts() {
-		return Collections.unmodifiableList(bolts);
+	public List<Projectile> getProjectiles() {
+		return Collections.unmodifiableList(projectiles);
+	}
+
+	public List<Effect> getEffects() {
+		return Collections.unmodifiableList(effects);
+	}
+
+	/** The weapons the hero has, in no special order. {@link #getPicks} tells the level of each. */
+	public Set<Upgrade> getWeapons() {
+		return Collections.unmodifiableSet(weapons.keySet());
+	}
+
+	/** The blades circling the hero, if they have any. */
+	public List<Blade> getBlades() {
+		Blades blades = (Blades) weapons.get(Upgrade.BLADES);
+		return blades == null ? Collections.emptyList() : Collections.unmodifiableList(blades.getBlades());
+	}
+
+	/** How far the hero's aura reaches, or 0 if they have none. */
+	public double getAuraRadius() {
+		Aura aura = (Aura) weapons.get(Upgrade.AURA);
+		return aura == null ? 0 : aura.getRadius();
 	}
 
 	public List<Gem> getGems() {

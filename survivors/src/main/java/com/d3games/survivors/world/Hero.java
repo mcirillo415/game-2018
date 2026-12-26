@@ -12,6 +12,8 @@ public class Hero extends Body {
 
 	private double speed = SPEED;
 	private double pickupRange = PICKUP_RANGE;
+	private double attackPower = 1;
+	private double attackSpeed = 1;
 	private int maxHealth = MAX_HEALTH;
 	private int health = MAX_HEALTH;
 	private double safeSeconds;
@@ -59,6 +61,24 @@ public class Hero extends Body {
 	/** @param share of the starting range */
 	void addPickupRange(double share) {
 		pickupRange += PICKUP_RANGE * share;
+	}
+
+	void addAttackPower(double share) {
+		attackPower += share;
+	}
+
+	void addAttackSpeed(double share) {
+		attackSpeed += share;
+	}
+
+	/** What the damage of every weapon is multiplied by. */
+	double getAttackPower() {
+		return attackPower;
+	}
+
+	/** How fast every weapon works, compared to its normal speed. */
+	double getAttackSpeed() {
+		return attackSpeed;
 	}
 
 	double getPickupRange() {

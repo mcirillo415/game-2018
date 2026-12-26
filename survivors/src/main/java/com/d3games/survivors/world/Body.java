@@ -60,6 +60,11 @@ public abstract class Body {
 		return Math.hypot(other.x - x, other.y - y);
 	}
 
+	/** The direction of something from here, in radians clockwise from the right. */
+	double angleTo(Body other) {
+		return Math.atan2(other.y - y, other.x - x);
+	}
+
 	boolean touches(Body other) {
 		return distanceTo(other) < radius + other.radius;
 	}

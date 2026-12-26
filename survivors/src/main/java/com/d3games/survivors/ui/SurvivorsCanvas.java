@@ -1,9 +1,14 @@
 package com.d3games.survivors.ui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -11,10 +16,13 @@ import java.util.List;
 import java.util.Random;
 
 import com.d3games.survivors.world.Body;
-import com.d3games.survivors.world.Bolt;
+import com.d3games.survivors.world.Blade;
+import com.d3games.survivors.world.Effect;
 import com.d3games.survivors.world.Enemy;
 import com.d3games.survivors.world.Gem;
 import com.d3games.survivors.world.Hero;
+import com.d3games.survivors.world.Projectile;
+import com.d3games.survivors.world.ProjectileKind;
 import com.d3games.survivors.world.Upgrade;
 import com.d3games.survivors.world.World;
 import com.d3games.toolkit.input.HeldKeys;
@@ -106,11 +114,17 @@ public class SurvivorsCanvas extends GameCanvas {
 			return;
 		upgradeMenu = new Menu("Level " + world.getLevel() + "! Choose an upgrade");
 		for (Upgrade upgrade : world.getChoices())
-			upgradeMenu.add(upgrade.getTitle(), () -> {
+			upgradeMenu.add(labelOf(upgrade), () -> {
 				world.choose(upgrade);
 				openUpgradeMenu();
 				return MenuResult.close();
 			});
+	}
+
+	private String labelOf(Upgrade upgrade) {
+		int picks = world.getPicks(upgrade);
+		return upgrade.isWeapon() && picks == 0 ? "New weapon: " + upgrade.getTitle()
+				: upgrade.getTitle() + " " + (picks + 1);
 	}
 
 	private void setPaused(boolean paused) {
@@ -201,6 +215,7 @@ public class SurvivorsCanvas extends GameCanvas {
 	/** Enemies are drawn from the back of the scene to the front; the hero goes on top, to stay in sight. */
 	private void paintBodies(Graphics2D g, double left, double top, double progress) {
 		Hero hero = world.getHero();
+		paintAura(g);
 		for (Gem gem : world.getGems())
 			paint(g, Art.GEM, gem, left, top, progress);
 		List<Enemy> inView = new ArrayList<>();
@@ -212,8 +227,63 @@ public class SurvivorsCanvas extends GameCanvas {
 		for (Enemy enemy : inView)
 			paint(g, Art.of(enemy), enemy, left, top, progress);
 		paintHero(g, hero);
-		for (Bolt bolt : world.getBolts())
-			paint(g, Art.BOLT, bolt, left, top, progress);
+		for (Blade blade : world.getBlades())
+			paint(g, Art.BLADE, blade, left, top, progress);
+		for (Projectile projectile : world.getProjectiles()) {
+			if (projectile.getKind() == ProjectileKind.SPEAR)
+				paintSpear(g, projectile, left, top, progress);
+			else
+				paint(g, projectile.getKind() == ProjectileKind.FIREBALL ? Art.FIREBALL : Art.BOLT, projectile, left, top,
+						progress);
+		}
+		for (Effect effect : world.getEffects())
+			paintEffect(g, effect, left, top);
+	}
+
+	private void paintAura(Graphics2D g) {
+		double radius = world.getAuraRadius();
+		if (radius == 0)
+			return;
+		Ellipse2D circle = new Ellipse2D.Double(WIDTH / 2 - radius, HEIGHT / 2 - radius, 2 * radius, 2 * radius);
+		g.setColor(new Color(150, 220, 120, 38));
+		g.fill(circle);
+		g.setColor(new Color(180, 240, 150, 90));
+		g.draw(circle);
+	}
+
+	private static void paintSpear(Graphics2D g, Projectile spear, double left, double top, double progress) {
+		double x = spear.getDrawX(progress) - left;
+		double y = spear.getDrawY(progress) - top;
+		double alongX = Math.cos(spear.getAngle());
+		double alongY = Math.sin(spear.getAngle());
+		g.setStroke(new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(new Color(146, 104, 62));
+		g.draw(new Line2D.Double(x - alongX * 24, y - alongY * 24, x + alongX * 8, y + alongY * 8));
+		g.setStroke(new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(new Color(226, 232, 242));
+		g.draw(new Line2D.Double(x + alongX * 6, y + alongY * 6, x + alongX * 14, y + alongY * 14));
+		g.setStroke(new BasicStroke(1));
+	}
+
+	/** Explosions grow as they fade. The sword sweeps round as an open curve, to leave enemies in sight, and stays with the hero. */
+	private static void paintEffect(Graphics2D g, Effect effect, double left, double top) {
+		int alpha = (int) (170 * (1 - effect.getProgress()));
+		if (effect.getKind() == Effect.Kind.BLAST) {
+			double radius = effect.getRadius() * (0.5 + 0.5 * effect.getProgress());
+			g.setColor(new Color(255, 150, 50, alpha));
+			g.fill(new Ellipse2D.Double(effect.getX() - left - radius, effect.getY() - top - radius, 2 * radius,
+					2 * radius));
+		} else {
+			double radius = effect.getRadius();
+			double inner = radius * 0.72;
+			double arc = Math.toDegrees(effect.getArc());
+			double swept = arc * Math.min(1, 0.4 + 1.2 * effect.getProgress());
+			Area curve = new Area(new Arc2D.Double(WIDTH / 2 - radius, HEIGHT / 2 - radius, 2 * radius, 2 * radius,
+					-Math.toDegrees(effect.getAngle()) - arc / 2, swept, Arc2D.PIE));
+			curve.subtract(new Area(new Ellipse2D.Double(WIDTH / 2 - inner, HEIGHT / 2 - inner, 2 * inner, 2 * inner)));
+			g.setColor(new Color(230, 238, 255, alpha));
+			g.fill(curve);
+		}
 	}
 
 	/** The view follows the hero, so they are always in the middle of it. */
@@ -239,10 +309,14 @@ public class SurvivorsCanvas extends GameCanvas {
 		int clockWidth = Ui.hudPlate(g, clock(), 12, 20, Ui.TEXT, false);
 		Ui.hudPlate(g, "Level " + world.getLevel(), 20 + clockWidth, 20, Ui.TEXT, false);
 		Ui.hudPlate(g, "Beaten: " + world.getKills(), WIDTH - 12, 20, Ui.ACCENT, true);
+		int weaponX = 12;
+		for (Upgrade weapon : world.getWeapons())
+			weaponX += 6 + Ui.hudPlate(g, weapon.getTitle() + " " + world.getPicks(weapon), weaponX, HEIGHT - 32, Ui.TEXT,
+					false);
 		if (world.getSecondsSurvived() < HINT_SECONDS) {
 			g.setFont(Ui.HEADING);
-			Ui.centeredText(g, "Arrow keys or WASD to move. You shoot by yourself.", WIDTH / 2, HEIGHT - 60, Ui.TEXT);
-			Ui.centeredText(g, keys.keyName(SurvivorsAction.PAUSE) + " to pause", WIDTH / 2, HEIGHT - 36, Ui.TEXT_DIM);
+			Ui.centeredText(g, "Arrow keys or WASD to move. You attack by yourself.", WIDTH / 2, HEIGHT - 80, Ui.TEXT);
+			Ui.centeredText(g, keys.keyName(SurvivorsAction.PAUSE) + " to pause", WIDTH / 2, HEIGHT - 56, Ui.TEXT_DIM);
 		}
 	}
 
@@ -273,7 +347,7 @@ public class SurvivorsCanvas extends GameCanvas {
 		Ui.menuList(g, upgradeMenu.getDisplayNames(), upgradeMenu.getSelectedIndex(), x + 12, contentY, w - 24,
 				h - 120, rowHeight);
 		g.setFont(Ui.BODY);
-		Ui.shadowedText(g, selected.getDescription(), x + 16, y + h - 48, Ui.TEXT);
+		Ui.shadowedText(g, selected.getDescription(world.getPicks(selected)), x + 16, y + h - 48, Ui.TEXT);
 		Ui.shadowedText(g, "Picked " + world.getPicks(selected) + " of " + selected.getMaxPicks() + " times", x + 16,
 				y + h - 28, Ui.TEXT_DIM);
 		g.setFont(Ui.BODY);

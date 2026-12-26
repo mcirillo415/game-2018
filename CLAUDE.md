@@ -34,9 +34,11 @@ Another game gets its own top-level module that depends on `game-toolkit`, never
 - `world` package: the rules, with no drawing, keys or sound. `World.update()` runs in even steps (`FixedTimestep`, 60 a second) and reports `WorldEvent`s
 - `ui` package: `SurvivorsCanvas` turns keys into a direction, steps the world and draws it. `Art` draws the placeholder pictures in code
 - `SpatialGrid` finds nearby enemies. Rebuild it after moving them, and check distances yourself
-- Balancing numbers are constants in `World`, `Hero` and `Charger`, each enemy's in `EnemyKind`, starting values in `Weapon`, and the effects in `Upgrade`
+- Balancing numbers are constants in `World`, `Hero` and `Charger`, each enemy's in `EnemyKind`, each weapon's in its own class, and the other effects in `Upgrade`
 - To add an enemy, add an entry to `EnemyKind` and a picture in `Art.enemies()`. For one that does more than walk at the hero, extend `Enemy` (see `Charger`) and create it in `Enemy.create()`
-- To add an upgrade, add an entry to `Upgrade`: name, description, how often it can be picked, and what it changes on the `Hero` or `Weapon`. It is then offered by itself
+- To add an upgrade, add an entry to `Upgrade`: name, description, how often it can be picked, and what it changes on the `Hero`. It is then offered by itself
+- To add a weapon, extend `Weapon` (or `ProjectileWeapon`) and add an `Upgrade` entry with a description for each of its 5 levels, which must match the numbers in the class. Weapons act through `World`: `forEachEnemyWithin()`, `strike()`, `explode()`, `launch()`, and `show()` for an `Effect` to be drawn
+- A `Projectile`'s `maxHits` is how it pierces: 1 stops at the first enemy, `UNLIMITED` goes through everything
 - On a new level, `World.isChoosing()` is true and the world stands still until `choose()` is called
 
 ## How PokeClone fits together

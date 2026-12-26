@@ -91,9 +91,20 @@ its `Game` and `Match` interfaces; `ComboBattleGame` is the example to follow.
 
 ## Survivors
 
-Outlast an endless horde that keeps growing. You move; your weapon fires at the nearest enemy by itself.
+Outlast an endless horde that keeps growing. You move; your weapons attack by themselves.
 Beaten enemies drop gems. Collect enough to reach a new level, and pick one of three upgrades.
-There is one weapon so far, and the art is a placeholder.
+The art is a placeholder.
+
+You start with bolts and can carry four weapons. Pick one again to improve it, up to level 5.
+
+| Weapon | What it does |
+|---|---|
+| Bolts | Quick shots that stop at the first enemy, until they learn to pierce |
+| Spear | A slow throw that goes through everything |
+| Fireball | Explodes on the first enemy it hits |
+| Sword | Sweeps through enemies on one side, close by |
+| Blades | Circle you and cut what they pass |
+| Aura | Hurts everything near you |
 
 | Enemy | Appears after | What it does |
 |---|---|---|
