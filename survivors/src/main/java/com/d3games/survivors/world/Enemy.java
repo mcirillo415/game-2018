@@ -6,6 +6,7 @@ public class Enemy extends Body {
 
 	private final EnemyKind kind;
 	private final double speed;
+	private final int maxHealth;
 	private double health;
 	private double flashSeconds;
 
@@ -13,6 +14,7 @@ public class Enemy extends Body {
 		super(x, y, kind.getRadius());
 		this.kind = kind;
 		this.speed = speed;
+		this.maxHealth = health;
 		this.health = health;
 	}
 
@@ -43,6 +45,15 @@ public class Enemy extends Body {
 
 	public EnemyKind getKind() {
 		return kind;
+	}
+
+	int getMaxHealth() {
+		return maxHealth;
+	}
+
+	/** How much health is left, from 1 down to 0. */
+	public double getHealthShare() {
+		return Math.max(0, health / maxHealth);
 	}
 
 	public boolean isAlive() {

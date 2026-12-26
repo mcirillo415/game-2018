@@ -19,6 +19,7 @@ import org.junit.Test;
 
 import com.d3games.survivors.world.Upgrade;
 import com.d3games.survivors.world.World;
+import com.d3games.survivors.world.WorldTestAccess;
 import com.d3games.toolkit.sound.SoundPlayer;
 
 public class SurvivorsCanvasTest {
@@ -155,6 +156,25 @@ public class SurvivorsCanvasTest {
 		assertNull(canvas.getUpgradeMenu());
 		frames(10);
 		assertTrue(canvas.getWorld().getSecondsSurvived() > time);
+	}
+
+	@Test
+	public void winningEndsTheRunAndConfirmStartsAnother() {
+		World first = canvas.getWorld();
+		WorldTestAccess.win(first);
+		assertTrue(first.isWon());
+		draw();
+		tap(KeyEvent.VK_P);
+		assertFalse(canvas.isPaused());
+		tap(KeyEvent.VK_SPACE);
+		assertNotSame(first, canvas.getWorld());
+	}
+
+	@Test
+	public void bossesChestsAndPickupsCanBeDrawn() {
+		WorldTestAccess.addBossAndPickups(canvas.getWorld());
+		frames(2);
+		draw();
 	}
 
 	@Test

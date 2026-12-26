@@ -17,14 +17,17 @@ import java.util.Random;
 
 import com.d3games.survivors.world.Body;
 import com.d3games.survivors.world.Blade;
+import com.d3games.survivors.world.Boss;
 import com.d3games.survivors.world.Effect;
 import com.d3games.survivors.world.Enemy;
 import com.d3games.survivors.world.Gem;
 import com.d3games.survivors.world.Hero;
+import com.d3games.survivors.world.Pickup;
 import com.d3games.survivors.world.Projectile;
 import com.d3games.survivors.world.ProjectileKind;
 import com.d3games.survivors.world.Upgrade;
 import com.d3games.survivors.world.World;
+import com.d3games.survivors.world.WorldEvent;
 import com.d3games.toolkit.input.HeldKeys;
 import com.d3games.toolkit.input.KeyBindings;
 import com.d3games.toolkit.loop.FixedTimestep;
@@ -46,6 +49,7 @@ public class SurvivorsCanvas extends GameCanvas {
 	private static final int STEPS_PER_SECOND = 60;
 	private static final int MAX_STEPS_PER_FRAME = 5;
 	private static final int HINT_SECONDS = 6;
+	private static final int BOSS_WARNING_SECONDS = 3;
 
 	private final boolean stress;
 	private final KeyBindings<SurvivorsAction> keys = KeyBindings.load(SurvivorsAction.values(), null);
@@ -53,6 +57,8 @@ public class SurvivorsCanvas extends GameCanvas {
 	private final FixedTimestep timestep = new FixedTimestep(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME);
 	private final transient SpriteScaler sprites = new SpriteScaler();
 	private World world;
+	/** Until when, in seconds survived, to warn that a boss is coming. */
+	private double bossWarningEnd;
 	private boolean paused;
 	/** The upgrades on offer, or null while playing. */
 	private Menu upgradeMenu;
@@ -81,18 +87,24 @@ public class SurvivorsCanvas extends GameCanvas {
 	}
 
 	private void startRun() {
-		world = new World(new Random(), event -> SoundPlayer.play(SurvivorsSound.of(event)));
+		bossWarningEnd = 0;
+		world = new World(new Random(), this::react);
 		upgradeMenu = null;
 		timestep.reset();
 	}
 
+	private void react(WorldEvent event) {
+		SoundPlayer.play(SurvivorsSound.of(event));
+		if (event == WorldEvent.BOSS_APPEARED)
+			bossWarningEnd = world.getSecondsSurvived() + BOSS_WARNING_SECONDS;
+	}
+
 	private void act(SurvivorsAction action) {
-		boolean alive = world.getHero().isAlive();
-		if (action == SurvivorsAction.PAUSE && alive)
+		if (action == SurvivorsAction.PAUSE && !world.isOver())
 			setPaused(!paused);
 		else if (action == SurvivorsAction.CONFIRM && paused)
 			setPaused(false);
-		else if (action == SurvivorsAction.CONFIRM && !alive)
+		else if (action == SurvivorsAction.CONFIRM && world.isOver())
 			startRun();
 		else if (upgradeMenu != null && !paused)
 			useUpgradeMenu(action);
@@ -112,7 +124,7 @@ public class SurvivorsCanvas extends GameCanvas {
 		timestep.reset();
 		if (!world.isChoosing())
 			return;
-		upgradeMenu = new Menu("Level " + world.getLevel() + "! Choose an upgrade");
+		upgradeMenu = new Menu((world.isOpeningTreasure() ? "Treasure" : "Level " + world.getLevel()) + "! Choose an upgrade");
 		for (Upgrade upgrade : world.getChoices())
 			upgradeMenu.add(labelOf(upgrade), () -> {
 				world.choose(upgrade);
@@ -135,7 +147,7 @@ public class SurvivorsCanvas extends GameCanvas {
 	@Override
 	protected void onFocusLost() {
 		held.releaseAll();
-		if (world.getHero().isAlive() && !stress)
+		if (!world.isOver() && !stress)
 			setPaused(true);
 	}
 
@@ -182,14 +194,18 @@ public class SurvivorsCanvas extends GameCanvas {
 	protected void render(Graphics2D g, long now) {
 		Hero hero = world.getHero();
 		// Blending between steps keeps movement smooth. A stopped world has nothing to blend towards.
-		double progress = paused || upgradeMenu != null || !hero.isAlive() ? 1 : timestep.getStepProgress();
+		double progress = paused || upgradeMenu != null || world.isOver() ? 1 : timestep.getStepProgress();
 		double left = hero.getDrawX(progress) - WIDTH / 2;
 		double top = hero.getDrawY(progress) - HEIGHT / 2;
 
 		paintGround(g, left, top);
 		paintBodies(g, left, top, progress);
+		paintPointers(g, left, top);
 		paintHud(g);
-		if (!hero.isAlive())
+		if (world.isWon())
+			paintBanner(g, "YOU WIN!", new Color(110, 230, 120),
+					"The horde is beaten in " + clock() + ", with " + world.getKills() + " down", "to play again");
+		else if (!hero.isAlive())
 			paintBanner(g, "GAME OVER", new Color(240, 80, 70),
 					"You lasted " + clock() + ", reached level " + world.getLevel() + " and beat " + world.getKills(), "to try again");
 		else if (paused)
@@ -218,6 +234,8 @@ public class SurvivorsCanvas extends GameCanvas {
 		paintAura(g);
 		for (Gem gem : world.getGems())
 			paint(g, Art.GEM, gem, left, top, progress);
+		for (Pickup pickup : world.getPickups())
+			paint(g, Art.of(pickup), pickup, left, top, progress);
 		List<Enemy> inView = new ArrayList<>();
 		for (Enemy enemy : world.getEnemies())
 			if (Math.abs(enemy.getX() - hero.getX()) < WIDTH / 2 + Art.BIGGEST_SPRITE
@@ -304,7 +322,46 @@ public class SurvivorsCanvas extends GameCanvas {
 		sprites.drawCentered(g, image, body.getDrawX(progress) - left, body.getDrawY(progress) - top);
 	}
 
+	/** Arrows at the edge of the view, towards a boss or a chest that is out of sight. */
+	private void paintPointers(Graphics2D g, double left, double top) {
+		if (world.getBoss() != null)
+			paintPointer(g, world.getBoss(), left, top, new Color(240, 80, 70));
+		for (Pickup pickup : world.getPickups())
+			if (pickup.getKind() == Pickup.Kind.CHEST)
+				paintPointer(g, pickup, left, top, Ui.ACCENT);
+	}
+
+	private static void paintPointer(Graphics2D g, Body target, double left, double top, Color color) {
+		double x = target.getX() - left - WIDTH / 2;
+		double y = target.getY() - top - HEIGHT / 2;
+		// How much too far away it is to fit in the view, a little in from the edges.
+		double tooFar = Math.max(Math.abs(x) / (WIDTH / 2 - 24), Math.abs(y) / (HEIGHT / 2 - 60));
+		if (tooFar <= 1)
+			return;
+		Graphics2D arrow = (Graphics2D) g.create();
+		arrow.translate(WIDTH / 2 + x / tooFar, HEIGHT / 2 + y / tooFar);
+		arrow.rotate(Math.atan2(y, x));
+		arrow.setColor(color);
+		arrow.fillPolygon(new int[] { 14, -8, -3, -8 }, new int[] { 0, -10, 0, 10 }, 4);
+		arrow.dispose();
+	}
+
+	private void paintBossBar(Graphics2D g) {
+		Boss boss = world.getBoss();
+		if (boss == null)
+			return;
+		int w = 320;
+		g.setFont(Ui.BODY_BOLD);
+		Ui.centeredText(g, boss.getTitle(), WIDTH / 2, 32, Ui.TEXT);
+		Ui.bar(g, (WIDTH - w) / 2, 38, w, 12, boss.getHealthShare(), new Color(214, 60, 60));
+		if (world.getSecondsSurvived() < bossWarningEnd) {
+			g.setFont(Ui.TITLE.deriveFont(30f));
+			Ui.centeredText(g, boss.getTitle() + " is coming!", WIDTH / 2, 120, new Color(255, 120, 100));
+		}
+	}
+
 	private void paintHud(Graphics2D g) {
+		paintBossBar(g);
 		Ui.bar(g, 4, 4, WIDTH - 8, 10, world.getExperience() / (double) world.getExperienceNeeded(), Ui.EXP_BAR);
 		int clockWidth = Ui.hudPlate(g, clock(), 12, 20, Ui.TEXT, false);
 		Ui.hudPlate(g, "Level " + world.getLevel(), 20 + clockWidth, 20, Ui.TEXT, false);

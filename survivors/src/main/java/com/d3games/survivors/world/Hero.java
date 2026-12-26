@@ -48,6 +48,10 @@ public class Hero extends Body {
 		health = maxHealth;
 	}
 
+	void heal(int amount) {
+		health = Math.min(maxHealth, health + amount);
+	}
+
 	void addMaxHealth(int extra) {
 		maxHealth += extra;
 		health += extra;

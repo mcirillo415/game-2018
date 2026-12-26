@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 public class World {
 	public static final int MAX_ENEMIES = 500;
 	/** How far from the hero enemies appear: just out of sight, so more than half the view's diagonal. */
-	public static final double SPAWN_DISTANCE = 540;
+	public static final double SPAWN_DISTANCE = 555;
 	/** Enemies left farther behind than this come back in from a new side. */
 	static final double LOST_DISTANCE = 700;
 
@@ -31,7 +31,22 @@ public class World {
 	 */
 	static final int FIRST_HEALTH = 20;
 	private static final double HEALTH_GROWTH = 0.1;
-	private static final double HEALTH_GROWTH_SQUARED = 0.0012;
+	private static final double HEALTH_GROWTH_SQUARED = 0.0005;
+
+	/** A boss comes each time this much has passed, until there are no more. Beating the last one wins. */
+	public static final double SECONDS_BETWEEN_BOSSES = 150;
+	private static final int RUNNERS_PER_CALL = 6;
+
+	/**
+	 * Pickups drop by the clock, from the first enemy beaten once one is due. If each enemy had a
+	 * chance to drop one, a strong hero could live off the food.
+	 */
+	private static final double MIN_SECONDS_PER_PICKUP = 16;
+	private static final double MAX_SECONDS_PER_PICKUP = 28;
+	static final int FOOD_HEALTH = 30;
+	/** A bomb reaches as far as can be seen. */
+	private static final double BOMB_RADIUS = 500;
+	private static final double BOMB_SHARE_OF_BOSS = 0.1;
 
 	/** Past this many gems, new ones are added to the value of one already lying there. */
 	static final int MAX_GEMS = 300;
@@ -48,12 +63,20 @@ public class World {
 	private final List<Projectile> projectiles = new ArrayList<>();
 	private final List<Effect> effects = new ArrayList<>();
 	private final List<Gem> gems = new ArrayList<>();
+	private final List<Pickup> pickups = new ArrayList<>();
+	/** Enemies called by others this step, who join once everyone has moved. */
+	private final List<Enemy> arrivals = new ArrayList<>();
 	private final Map<Upgrade, Weapon> weapons = new EnumMap<>(Upgrade.class);
 	private final Map<Upgrade, Integer> picks = new EnumMap<>(Upgrade.class);
 	private final SpatialGrid<Enemy> grid = new SpatialGrid<>(48);
 
 	private double secondsSurvived;
 	private double spawnsDue;
+	private int bossesSoFar;
+	private double secondsToNextPickup = MIN_SECONDS_PER_PICKUP;
+	private int treasuresToOpen;
+	private boolean openingTreasure;
+	private boolean won;
 	private int kills;
 	private int level = 1;
 	private int experience;
@@ -70,19 +93,23 @@ public class World {
 	}
 
 	/**
-	 * Moves everything on by one step, the hero towards the given direction. Does nothing once they
-	 * are dead, or while there is an upgrade to choose.
+	 * Moves everything on by one step, the hero towards the given direction. Does nothing once the
+	 * run is over, or while there is an upgrade to choose.
 	 */
 	public void update(double seconds, double directionX, double directionY) {
-		if (!hero.isAlive() || isChoosing())
+		if (isOver() || isChoosing())
 			return;
 		secondsSurvived += seconds;
 		hero.rememberPosition();
 		hero.walk(directionX, directionY, seconds);
 		spawnDueEnemies(seconds);
+		if (bossesSoFar < Boss.COUNT && secondsSurvived >= (bossesSoFar + 1) * SECONDS_BETWEEN_BOSSES)
+			bringBoss(bossesSoFar + 1);
 		moveEnemies(seconds);
 		fight(seconds);
 		touchHero();
+		secondsToNextPickup -= seconds;
+		collectPickups();
 		collectGems(seconds);
 	}
 
@@ -129,6 +156,28 @@ public class World {
 				+ HEALTH_GROWTH_SQUARED * secondsSurvived * secondsSurvived;
 	}
 
+	void bringBoss(int number) {
+		bossesSoFar = number;
+		EnemyKind kind = EnemyKind.BOSS;
+		Boss boss = new Boss(number, kind.getMaxSpeed(), (int) Math.round(gruntHealth() * kind.getHealthFactor()),
+				this::callRunners);
+		placeOutOfSight(boss);
+		enemies.add(boss);
+		report(WorldEvent.BOSS_APPEARED);
+	}
+
+	private void callRunners(Boss boss) {
+		EnemyKind kind = EnemyKind.RUNNER;
+		for (int i = 0; i < RUNNERS_PER_CALL; i++) {
+			double angle = i * 2 * Math.PI / RUNNERS_PER_CALL;
+			double distance = boss.getRadius() + kind.getRadius();
+			Enemy runner = Enemy.create(kind, kind.getMaxSpeed(),
+					(int) Math.round(gruntHealth() * kind.getHealthFactor()));
+			runner.placeAt(boss.getX() + Math.cos(angle) * distance, boss.getY() + Math.sin(angle) * distance);
+			arrivals.add(runner);
+		}
+	}
+
 	private void placeOutOfSight(Enemy enemy) {
 		double angle = random.nextDouble() * 2 * Math.PI;
 		enemy.placeAt(hero.getX() + Math.cos(angle) * SPAWN_DISTANCE, hero.getY() + Math.sin(angle) * SPAWN_DISTANCE);
@@ -141,6 +190,8 @@ public class World {
 			if (enemy.distanceTo(hero) > LOST_DISTANCE)
 				placeOutOfSight(enemy);
 		}
+		enemies.addAll(arrivals);
+		arrivals.clear();
 		grid.rebuild(enemies);
 		for (Enemy enemy : enemies)
 			grid.forEachNear(enemy.getX(), enemy.getY(), enemy.getRadius() + EnemyKind.BIGGEST_RADIUS,
@@ -225,9 +276,37 @@ public class World {
 		enemy.hit(damage);
 		if (!enemy.isAlive()) {
 			kills++;
-			dropGem(enemy);
 			report(WorldEvent.ENEMY_KILLED);
+			if (enemy instanceof Boss)
+				beatBoss((Boss) enemy);
+			else
+				dropPickupIfDue(enemy);
+			dropGem(enemy);
 		}
+	}
+
+	private void beatBoss(Boss boss) {
+		if (boss.isLast()) {
+			won = true;
+			report(WorldEvent.WON);
+		} else {
+			pickups.add(new Pickup(Pickup.Kind.CHEST, boss.getX(), boss.getY()));
+		}
+	}
+
+	private void dropPickupIfDue(Enemy enemy) {
+		if (secondsToNextPickup > 0)
+			return;
+		pickups.add(new Pickup(pickPickup(), enemy.getX(), enemy.getY()));
+		secondsToNextPickup = MIN_SECONDS_PER_PICKUP
+				+ random.nextDouble() * (MAX_SECONDS_PER_PICKUP - MIN_SECONDS_PER_PICKUP);
+	}
+
+	private Pickup.Kind pickPickup() {
+		List<Pickup.Kind> tickets = new ArrayList<>();
+		for (Pickup.Kind kind : Pickup.Kind.values())
+			tickets.addAll(Collections.nCopies(kind.getWeight(), kind));
+		return tickets.get(random.nextInt(tickets.size()));
 	}
 
 	void show(Effect effect) {
@@ -258,8 +337,43 @@ public class World {
 			gems.get(random.nextInt(gems.size())).addValue(value);
 	}
 
+	private void collectPickups() {
+		if (isOver())
+			return;
+		List<Pickup> collected = new ArrayList<>();
+		for (Pickup pickup : pickups)
+			if (pickup.touches(hero) && (pickup.getKind() != Pickup.Kind.FOOD || hero.getHealth() < hero.getMaxHealth()))
+				collected.add(pickup);
+		pickups.removeAll(collected);
+		for (Pickup pickup : collected) {
+			report(WorldEvent.PICKUP_COLLECTED);
+			use(pickup.getKind());
+		}
+	}
+
+	private void use(Pickup.Kind kind) {
+		switch (kind) {
+		case FOOD:
+			hero.heal(FOOD_HEALTH);
+			break;
+		case MAGNET:
+			gems.forEach(Gem::pull);
+			break;
+		case BOMB:
+			show(Effect.blast(hero.getX(), hero.getY(), BOMB_RADIUS));
+			report(WorldEvent.EXPLOSION);
+			forEachEnemyWithin(hero.getX(), hero.getY(), BOMB_RADIUS, enemy -> strike(enemy,
+					enemy instanceof Boss ? enemy.getMaxHealth() * BOMB_SHARE_OF_BOSS : enemy.getMaxHealth()));
+			enemies.removeIf(enemy -> !enemy.isAlive());
+			break;
+		case CHEST:
+			treasuresToOpen++; // offered along with any new level, once the gems are in
+			break;
+		}
+	}
+
 	private void collectGems(double seconds) {
-		if (!hero.isAlive())
+		if (isOver())
 			return;
 		for (Gem gem : gems) {
 			gem.rememberPosition();
@@ -272,11 +386,17 @@ public class World {
 			listener.accept(WorldEvent.GEM_COLLECTED);
 			return true;
 		});
-		levelUpIfDue();
+		offerUpgradeIfDue();
 	}
 
-	private void levelUpIfDue() {
+	private void offerUpgradeIfDue() {
+		while (!isChoosing() && treasuresToOpen > 0) {
+			treasuresToOpen--;
+			openingTreasure = true;
+			choices = pickChoices();
+		}
 		while (!isChoosing() && experience >= getExperienceNeeded()) {
+			openingTreasure = false;
 			experience -= getExperienceNeeded();
 			level++;
 			choices = pickChoices();
@@ -307,7 +427,7 @@ public class World {
 			throw new IllegalArgumentException(upgrade + " is not on offer");
 		take(upgrade);
 		choices = Collections.emptyList();
-		levelUpIfDue();
+		offerUpgradeIfDue();
 	}
 
 	private void take(Upgrade upgrade) {
@@ -325,6 +445,11 @@ public class World {
 		return !choices.isEmpty();
 	}
 
+	/** True if the upgrade to choose comes from a chest, not from a new level. */
+	public boolean isOpeningTreasure() {
+		return isChoosing() && openingTreasure;
+	}
+
 	public List<Upgrade> getChoices() {
 		return Collections.unmodifiableList(choices);
 	}
@@ -332,6 +457,10 @@ public class World {
 	/** How many times an upgrade has been picked in this run. */
 	public int getPicks(Upgrade upgrade) {
 		return picks.getOrDefault(upgrade, 0);
+	}
+
+	void add(Pickup pickup) {
+		pickups.add(pickup);
 	}
 
 	void add(Gem gem) {
@@ -373,6 +502,27 @@ public class World {
 	public double getAuraRadius() {
 		Aura aura = (Aura) weapons.get(Upgrade.AURA);
 		return aura == null ? 0 : aura.getRadius();
+	}
+
+	public List<Pickup> getPickups() {
+		return Collections.unmodifiableList(pickups);
+	}
+
+	/** The boss to beat right now, or null. With two at once, the one that came first. */
+	public Boss getBoss() {
+		for (Enemy enemy : enemies)
+			if (enemy instanceof Boss)
+				return (Boss) enemy;
+		return null;
+	}
+
+	public boolean isWon() {
+		return won;
+	}
+
+	/** True once the hero has died or won. */
+	public boolean isOver() {
+		return won || !hero.isAlive();
 	}
 
 	public List<Gem> getGems() {

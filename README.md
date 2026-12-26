@@ -91,7 +91,7 @@ its `Game` and `Match` interfaces; `ComboBattleGame` is the example to follow.
 
 ## Survivors
 
-Outlast an endless horde that keeps growing. You move; your weapons attack by themselves.
+Outlast a horde that keeps growing, and beat the boss that comes at 10 minutes to win. You move; your weapons attack by themselves.
 Beaten enemies drop gems. Collect enough to reach a new level, and pick one of three upgrades.
 The art is a placeholder.
 
@@ -105,6 +105,15 @@ You start with bolts and can carry four weapons. Pick one again to improve it, u
 | Sword | Sweeps through enemies on one side, close by |
 | Blades | Circle you and cut what they pass |
 | Aura | Hurts everything near you |
+
+A boss comes every 2½ minutes, and leaves a chest with a free upgrade. An arrow points to either when it
+is out of sight. The horde also drops something useful now and then:
+
+| Pickup | What it does |
+|---|---|
+| Food | Heals 30. Stays on the ground while you are at full health |
+| Magnet | Pulls in every gem |
+| Bomb | Beats everything in sight, and takes a tenth of a boss's health |
 
 | Enemy | Appears after | What it does |
 |---|---|---|

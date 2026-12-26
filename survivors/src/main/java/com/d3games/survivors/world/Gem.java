@@ -23,6 +23,11 @@ public class Gem extends Body {
 		moveBy((hero.getX() - getX()) * step, (hero.getY() - getY()) * step);
 	}
 
+	/** Makes this fly to the hero from wherever it is. */
+	void pull() {
+		pulled = true;
+	}
+
 	void addValue(int extra) {
 		value += extra;
 	}

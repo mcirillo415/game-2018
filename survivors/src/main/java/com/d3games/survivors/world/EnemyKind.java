@@ -8,9 +8,11 @@ public enum EnemyKind {
 	/** Slow, and takes a lot of shooting. Worth going after for its gem. */
 	BRUTE(new Stats().radius(20).health(5).speed(32, 42).damage(16).gems(8).from(70).weight(1)),
 	/** Stops when it gets near, then dashes; see {@link Charger}. */
-	CHARGER(new Stats().radius(12).health(1.5).speed(50, 65).damage(12).gems(3).from(100).weight(2));
+	CHARGER(new Stats().radius(12).health(1.5).speed(50, 65).damage(12).gems(3).from(100).weight(2)),
+	/** Never comes with the horde, only at its own times; see {@link Boss}. */
+	BOSS(new Stats().radius(38).health(16).speed(62, 62).damage(25).gems(30).from(World.SECONDS_BETWEEN_BOSSES).weight(0));
 
-	static final double BIGGEST_RADIUS = BRUTE.stats.radius;
+	static final double BIGGEST_RADIUS = BOSS.stats.radius;
 
 	private final Stats stats;
 

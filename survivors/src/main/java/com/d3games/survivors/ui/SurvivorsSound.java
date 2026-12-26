@@ -15,6 +15,9 @@ public enum SurvivorsSound implements Sound {
 	KILL(new Note(220, 30), new Note(140, 40)),
 	GEM(new Note(988, 25), new Note(1319, 35)),
 	LEVEL_UP(new Note(523, 70), new Note(659, 70), new Note(784, 70), new Note(1047, 120)),
+	PICKUP(new Note(587, 50), new Note(880, 90)),
+	BOSS(new Note(147, 160), new Note(139, 160), new Note(131, 320)),
+	WIN(new Note(523, 120), new Note(659, 120), new Note(784, 120), new Note(1047, 360)),
 	MENU_MOVE(new Note(220, 30)),
 	HURT(new Note(180, 60), new Note(120, 80)),
 	GAME_OVER(new Note(392, 120), new Note(330, 120), new Note(262, 120), new Note(196, 220));
@@ -45,6 +48,12 @@ public enum SurvivorsSound implements Sound {
 			return KILL;
 		case GEM_COLLECTED:
 			return GEM;
+		case PICKUP_COLLECTED:
+			return PICKUP;
+		case BOSS_APPEARED:
+			return BOSS;
+		case WON:
+			return WIN;
 		case LEVEL_REACHED:
 			return LEVEL_UP;
 		case HERO_HURT:

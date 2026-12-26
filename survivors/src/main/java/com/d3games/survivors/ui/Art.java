@@ -8,13 +8,15 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Random;
 
+import com.d3games.survivors.world.Boss;
 import com.d3games.survivors.world.Enemy;
 import com.d3games.survivors.world.EnemyKind;
+import com.d3games.survivors.world.Pickup;
 
 /** The game's pictures, drawn once in code as placeholders until there is real art. */
 final class Art {
 	static final int SPRITE_SIZE = 32;
-	static final int BIGGEST_SPRITE = 52;
+	static final int BIGGEST_SPRITE = 100;
 	static final int GROUND_SIZE = 200;
 	static final Color GROUND_COLOR = new Color(44, 58, 46);
 
@@ -24,6 +26,8 @@ final class Art {
 	private static final Map<EnemyKind, BufferedImage> HIT_ENEMIES = enemies(Color.WHITE);
 	private static final Map<EnemyKind, BufferedImage> ANGRY_ENEMIES = enemies(new Color(214, 40, 48));
 	static final BufferedImage BOLT = bolt();
+	private static final BufferedImage[][] BOSSES = bosses();
+	private static final Map<Pickup.Kind, BufferedImage> PICKUPS = pickups();
 	static final BufferedImage FIREBALL = fireball();
 	static final BufferedImage BLADE = blade();
 	static final BufferedImage GEM = gem();
@@ -34,6 +38,10 @@ final class Art {
 
 	/** White for a moment when hit, and red while winding up. */
 	static BufferedImage of(Enemy enemy) {
+		if (enemy instanceof Boss) {
+			BufferedImage[] looks = BOSSES[((Boss) enemy).getNumber() - 1];
+			return looks[enemy.isWindingUp() ? 2 : enemy.isFlashing() ? 1 : 0];
+		}
 		return (enemy.isFlashing() ? HIT_ENEMIES : enemy.isWindingUp() ? ANGRY_ENEMIES : ENEMIES).get(enemy.getKind());
 	}
 
@@ -57,12 +65,91 @@ final class Art {
 		return image;
 	}
 
+	static BufferedImage of(Pickup pickup) {
+		return PICKUPS.get(pickup.getKind());
+	}
+
+	/** For each boss: as it is, just hit, and winding up. Being so big, they only brighten when hit. */
+	private static BufferedImage[][] bosses() {
+		Color[] colors = { new Color(150, 84, 48), new Color(86, 132, 72), new Color(70, 96, 150), new Color(124, 58, 142) };
+		BufferedImage[][] looks = new BufferedImage[Boss.COUNT][];
+		for (int i = 0; i < looks.length; i++)
+			looks[i] = new BufferedImage[] { boss(colors[i]), boss(colors[i].brighter()), boss(new Color(214, 40, 48)) };
+		return looks;
+	}
+
+	private static BufferedImage boss(Color body) {
+		BufferedImage image = enemy(BIGGEST_SPRITE, null, body, body.darker().darker(), 3);
+		Graphics2D g = pen(image);
+		g.setColor(new Color(255, 206, 84));
+		g.fillPolygon(new int[] { 33, 30, 41, 50, 59, 70, 67 }, new int[] { 24, 4, 14, 2, 14, 4, 24 }, 7);
+		g.dispose();
+		return image;
+	}
+
+	private static Map<Pickup.Kind, BufferedImage> pickups() {
+		Map<Pickup.Kind, BufferedImage> images = new EnumMap<>(Pickup.Kind.class);
+		for (Pickup.Kind kind : Pickup.Kind.values())
+			images.put(kind, pickup(kind));
+		return images;
+	}
+
+	/** Each has a pale glow behind it, to stand out from the gems. */
+	private static BufferedImage pickup(Pickup.Kind kind) {
+		BufferedImage image = new BufferedImage(36, 36, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = pen(image);
+		g.setColor(new Color(255, 250, 210, 70));
+		g.fillOval(0, 0, 36, 36);
+		switch (kind) {
+		case FOOD: // an apple
+			g.setColor(new Color(206, 48, 48));
+			g.fillOval(8, 11, 13, 17);
+			g.fillOval(15, 11, 13, 17);
+			g.setColor(new Color(98, 66, 40));
+			g.fillRect(17, 6, 2, 7);
+			g.setColor(new Color(104, 190, 80));
+			g.fillOval(19, 6, 8, 5);
+			break;
+		case MAGNET:
+			g.setColor(new Color(208, 52, 60));
+			g.fillArc(7, 7, 22, 22, 0, 180);
+			g.fillRect(7, 17, 7, 7);
+			g.fillRect(22, 17, 7, 7);
+			g.setColor(new Color(230, 234, 242));
+			g.fillRect(7, 24, 7, 5);
+			g.fillRect(22, 24, 7, 5);
+			g.setColor(new Color(78, 88, 76));
+			g.fillArc(14, 14, 8, 8, 0, 180);
+			g.fillRect(14, 17, 8, 7);
+			break;
+		case BOMB:
+			g.setColor(new Color(34, 36, 48));
+			g.fillOval(8, 11, 19, 19);
+			g.setColor(new Color(120, 126, 146));
+			g.fillOval(12, 15, 5, 5);
+			g.setColor(new Color(190, 160, 110));
+			g.drawLine(23, 13, 27, 8);
+			g.setColor(new Color(255, 190, 60));
+			g.fillOval(25, 4, 6, 6);
+			break;
+		case CHEST:
+			g.setColor(new Color(122, 76, 38));
+			g.fillRoundRect(5, 9, 26, 19, 7, 7);
+			g.setColor(new Color(255, 206, 84));
+			g.fillRect(5, 16, 26, 3);
+			g.fillRect(15, 14, 6, 8);
+			break;
+		}
+		g.dispose();
+		return image;
+	}
+
 	/** Each kind differs in size and outline as well as color, so they can be told apart in a crowd. */
 	private static Map<EnemyKind, BufferedImage> enemies(Color all) {
 		Map<EnemyKind, BufferedImage> images = new EnumMap<>(EnemyKind.class);
 		images.put(EnemyKind.GRUNT, enemy(32, all, new Color(150, 62, 92), new Color(90, 30, 60), 0));
 		images.put(EnemyKind.RUNNER, enemy(24, all, new Color(226, 132, 48), new Color(136, 64, 20), 1));
-		images.put(EnemyKind.BRUTE, enemy(BIGGEST_SPRITE, all, new Color(168, 158, 146), new Color(92, 80, 74), 2));
+		images.put(EnemyKind.BRUTE, enemy(52, all, new Color(168, 158, 146), new Color(92, 80, 74), 2));
 		images.put(EnemyKind.CHARGER, enemy(36, all, new Color(92, 92, 190), new Color(44, 44, 110), 3));
 		return images;
 	}

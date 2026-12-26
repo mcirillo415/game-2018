@@ -233,7 +233,7 @@ public class WorldTest {
 		for (int i = 0; i < 30; i++)
 			charger.update(hero, STEP);
 		assertEquals(x - Charger.DASH_SPEED / 2, charger.getX(), 0.01);
-		assertEquals("a dash doesn't turn", 0, charger.getY(), 0);
+		assertEquals("a dash doesn't turn", 0, charger.getY(), 1e-9);
 	}
 
 	@Test
